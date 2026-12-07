@@ -188,7 +188,7 @@ export class Pipeline {
     const clean = redactSensitive(stripQuotedReply(email.bodyText));
     const injection = detectInjection(`${email.subject}\n${email.bodyText}`);
     const history = await this.history(email);
-    const nonce = newId("u").replace(/[^a-z0-9]/gi, "").slice(-12);
+    const nonce = newId().replace(/-/g, "").slice(-12);
 
     const images = [];
     if (this.deps.analyseImages && this.deps.reader) {

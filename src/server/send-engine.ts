@@ -108,7 +108,7 @@ export class SendEngine {
     }
 
     // 8. Claim the send (unique per draft version and per idempotency key).
-    const rfcMessageId = prior?.rfcMessageId ?? `<${newId("mr").replace(/^mr_/, "")}@${this.deps.messageIdDomain ?? "mailroom.local"}>`;
+    const rfcMessageId = prior?.rfcMessageId ?? `<${newId()}@${this.deps.messageIdDomain ?? "mailroom.local"}>`;
     let record: SendRecord;
     if (prior) {
       record = prior;

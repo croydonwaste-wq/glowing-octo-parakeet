@@ -165,6 +165,8 @@ export interface EmailAccount {
   connectedAt?: IsoDate;
   lastSyncAt?: IsoDate;
   watchExpiresAt?: IsoDate;
+  /** Provider subscription id (Microsoft Graph) so renewals extend rather than duplicate. */
+  watchId?: string;
   cursor?: string; // Gmail historyId or Graph delta link
 }
 

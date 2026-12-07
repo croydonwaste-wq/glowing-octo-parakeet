@@ -1,0 +1,20 @@
+# Supabase project config (merge into the one created by `supabase init` / `supabase link`).
+
+# Webhooks, the scheduler and the OAuth redirect authenticate themselves (shared secrets / signed state),
+# because Google Pub/Sub, Microsoft Graph, pg_cron and browsers returning from consent screens
+# cannot present a Supabase user JWT.
+[functions.gmail-push]
+verify_jwt = false
+
+[functions.graph-notify]
+verify_jwt = false
+
+[functions.scheduler]
+verify_jwt = false
+
+[functions.oauth-callback]
+verify_jwt = false
+
+# The owner API requires a signed-in Supabase user.
+[functions.api]
+verify_jwt = true

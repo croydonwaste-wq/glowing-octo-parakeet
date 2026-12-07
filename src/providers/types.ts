@@ -56,7 +56,7 @@ export interface MailReader {
   getMessage(account: EmailAccount, providerMessageId: string): Promise<ParsedMessage>;
   getAttachment(account: EmailAccount, providerMessageId: string, attachmentId: string): Promise<Uint8Array>;
   /** Start or renew push notifications; returns expiry. */
-  renewWatch(account: EmailAccount): Promise<{ expiresAt: string; cursor?: string }>;
+  renewWatch(account: EmailAccount): Promise<{ expiresAt: string; cursor?: string; watchId?: string }>;
 }
 
 export type MailProvider = MailSender & MailReader;

@@ -41,9 +41,8 @@ export function emptyState(): MemoryState {
   };
 }
 
-let seq = 0;
-export const newId = (prefix = "id") =>
-  `${prefix}_${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}_${++seq}`}`;
+/** UUID v4 — valid for the Postgres uuid columns. The label argument is documentation only. */
+export const newId = (_label?: string): string => crypto.randomUUID();
 
 /** In-memory repository. Returns clones so callers can't mutate stored state by accident. */
 export class MemoryRepository implements Repository {

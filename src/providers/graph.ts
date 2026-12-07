@@ -53,7 +53,7 @@ export function parseGraphMessage(m: GraphMessage): ParsedMessage {
 }
 
 export class GraphProvider implements MailProvider {
-  constructor(private tokens: TokenSource, private fetchImpl: typeof fetch = fetch, private timeoutMs = 20000, private notificationUrl?: string, private clientState?: string) {}
+  constructor(private tokens: TokenSource, private fetchImpl: typeof fetch = fetch, private timeoutMs = 20000, private notificationUrl?: string, private clientStateFor?: (a: EmailAccount) => Promise<string>) {}
 
   private async call<T>(account: EmailAccount, purpose: "read" | "send", url: string, init: RequestInit = {}): Promise<T> {
     const token = await this.tokens.accessToken(account, purpose);
@@ -106,14 +106,22 @@ export class GraphProvider implements MailProvider {
   }
 
   async renewWatch(account: EmailAccount) {
-    if (!this.notificationUrl || !this.clientState) throw new ProviderError("rejected", "Graph notification URL/clientState not configured");
+    if (!this.notificationUrl || !this.clientStateFor) throw new ProviderError("rejected", "Graph notification URL/clientState not configured");
     // Mail subscriptions last at most ~3 days (4230 minutes); renew well before.
     const expiresAt = new Date(Date.now() + 4000 * 60_000).toISOString();
-    await this.call(account, "read", "https://graph.microsoft.com/v1.0/subscriptions", {
+    if (account.watchId) {
+      try {
+        await this.call(account, "read", `https://graph.microsoft.com/v1.0/subscriptions/${encodeURIComponent(account.watchId)}`, { method: "PATCH", body: JSON.stringify({ expirationDateTime: expiresAt }) });
+        return { expiresAt, watchId: account.watchId };
+      } catch (e) {
+        if (!(e instanceof ProviderError) || e.kind !== "not_found") throw e; // expired: create a new one
+      }
+    }
+    const sub = await this.call<{ id: string }>(account, "read", "https://graph.microsoft.com/v1.0/subscriptions", {
       method: "POST",
-      body: JSON.stringify({ changeType: "created", notificationUrl: this.notificationUrl, resource: "me/mailFolders('inbox')/messages", expirationDateTime: expiresAt, clientState: this.clientState }),
+      body: JSON.stringify({ changeType: "created", notificationUrl: this.notificationUrl, resource: "me/mailFolders('inbox')/messages", expirationDateTime: expiresAt, clientState: await this.clientStateFor(account) }),
     });
-    return { expiresAt };
+    return { expiresAt, watchId: sub.id };
   }
 
   async send(account: EmailAccount, final: FinalEmail, opts: SendOptions) {

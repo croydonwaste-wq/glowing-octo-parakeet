@@ -5,3 +5,4 @@ dist
 !.env.example
 supabase/.temp
 *.log
+supabase/functions/_shared/app
