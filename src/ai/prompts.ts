@@ -112,7 +112,7 @@ export function draftInstructions(input: DraftInput): string {
     a.previous_commitments.length ? `Earlier commitments by the business (do not contradict): ${a.previous_commitments.join(" | ")}` : "",
     "",
     q && q.totalText
-      ? `APPROVED QUOTE (${q.isStartingPrice ? "starting price — describe as 'from'" : q.status.replace(/_/g, " ")}): ${q.totalText}. ${q.vatNote}. Breakdown: ${q.lines.join("; ")}. ${q.assumptions.join(" ")}`
+      ? `APPROVED QUOTE (${q.isStartingPrice ? "starting price — describe as 'from'" : q.status === "estimate" ? "estimate — describe as an estimate based on the customer's description, to be confirmed" : q.status.replace(/_/g, " ")}): ${q.totalText}. ${q.vatNote}. Breakdown: ${q.lines.join("; ")}. ${q.assumptions.join(" ")}`
       : `APPROVED QUOTE: none — do not state any price.${q ? ` (Reason: ${q.status.replace(/_/g, " ")})` : ""}`,
     `MISSING DETAILS TO ASK FOR: ${input.missingToAsk.length ? input.missingToAsk.join("; ") : "none"}`,
     `OWNER AVAILABILITY: ${input.ownerAvailability ?? "not provided — do not confirm any time"}`,

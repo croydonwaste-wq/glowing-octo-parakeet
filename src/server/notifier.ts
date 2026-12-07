@@ -39,7 +39,7 @@ export function buildNotification(email: InboundEmail, business: Business, quote
     businessId: business.id,
     emailId: email.id,
     level: critical || email.priority === "high" ? "immediate" : "digest",
-    title: `${critical ? "URGENT — " : ""}New ${CATEGORY_LABEL(email.categories[0] ?? "email")} — ${business.name}`,
+    title: `${critical ? "URGENT — " : ""}${((l) => (l.startsWith("new ") ? l.charAt(0).toUpperCase() + l.slice(1) : `New ${l}`))(CATEGORY_LABEL(email.categories[0] ?? "email"))} — ${business.name}`,
     safeText: [
       `Priority: ${email.priority}.`,
       quoteText,

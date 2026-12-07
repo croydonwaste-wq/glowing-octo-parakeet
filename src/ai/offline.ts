@@ -83,7 +83,14 @@ export class OfflineLlm implements Llm {
     } else {
       lines.push(`Thanks for getting in touch with ${input.business.profile.tradingName}.`);
       if (input.quote?.totalText)
-        lines.push(input.quote.isStartingPrice ? `Our price for this starts from ${input.quote.totalText} (${input.quote.vatNote.toLowerCase()}), which we'll confirm once we've seen the details.` : `Based on what you've described, the price would be ${input.quote.totalText} (${input.quote.vatNote.toLowerCase()}).`);
+        {
+          const vat = input.quote.vatNote.charAt(0).toLowerCase() + input.quote.vatNote.slice(1);
+          lines.push(
+            input.quote.isStartingPrice ? `Our price for this starts from ${input.quote.totalText} (${vat}), which we'll confirm once we've seen the details.`
+            : input.quote.status === "estimate" ? `Based on your description, we'd estimate ${input.quote.totalText} (${vat}). We'll confirm the final price once we've seen the details.`
+            : `Based on what you've described, the price would be ${input.quote.totalText} (${vat}).`,
+          );
+        }
       if (input.missingToAsk.length) lines.push(`So we can ${input.quote?.totalText ? "confirm everything" : "give you an accurate price"}, could you let us know: ${input.missingToAsk.join("; ").toLowerCase()}?`);
       lines.push(input.ownerAvailability ? `We can do ${input.ownerAvailability}. Just reply to confirm and we'll book you in.` : "Once we have that, we'll confirm a time that suits you.");
     }

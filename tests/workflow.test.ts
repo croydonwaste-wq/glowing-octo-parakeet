@@ -336,6 +336,19 @@ describe("owner tools", () => {
     now = new Date(T0.getTime() + 30 * 24 * 3600_000);
     expect((await runHousekeeping(ctx.repo, now, undefined, ctx.pipeline)).due).toHaveLength(0);
   });
+
+  it("lets the owner stop a follow-up sequence (do not contact) and refuses viewers", async () => {
+    let now = T0;
+    const ctx = setup({ now: () => now });
+    const r = await ingestAndProcess(ctx);
+    await ctx.actions.approveAndSend(r.draft!.id, "owner", r.version!.id, r.version!.contentHash, idem());
+    const key = (await ctx.repo.listOpenLoops())[0].threadKey;
+    await expect(ctx.actions.stopFollowUps(key, "viewer", "do_not_contact")).rejects.toThrow(/Not authorised/);
+    await ctx.actions.stopFollowUps(key, "owner", "do_not_contact");
+    now = new Date(T0.getTime() + 49 * 3600_000);
+    expect((await runHousekeeping(ctx.repo, now, undefined, ctx.pipeline)).due).toHaveLength(0);
+    expect((await ctx.repo.listAudit(50)).some((a) => a.entity === "follow_up" && a.action === "stopped")).toBe(true);
+  });
 });
 
 describe("audit trail", () => {

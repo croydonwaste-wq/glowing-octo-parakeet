@@ -1,0 +1,214 @@
+import { useState } from "react";
+import { DEFAULT_FOLLOW_UP_RULES, dueFollowUp, stopReason } from "../../core/followups.ts";
+import { recurringPreferences } from "../../core/feedback.ts";
+import { MODEL_PRICES_USD_PER_MTOK, PRICES_AS_OF, estimatePerEmail } from "../../ai/cost.ts";
+import type { SystemSettings } from "../../core/types.ts";
+import { Alert, Button, Card, Empty, Field, Loading, Tag, ago, fmtDate, inputCls, useAction, useLoad, useSource } from "../ui.tsx";
+
+export function FollowUpsPage() {
+  const { actions } = useSource();
+  const act = useAction();
+  const { data } = useLoad(async (s) => ({ loops: await s.repo.listOpenLoops(), businesses: await s.repo.listBusinesses() }));
+  if (!data) return <Loading />;
+  const names = Object.fromEntries(data.businesses.map((b) => [b.id, b.name]));
+  const now = new Date();
+  return (
+    <div className="space-y-4">
+      <Alert kind="info">Follow-ups are service reminders about a quote or booking the customer asked for — never marketing. Each one is drafted for your approval like any other reply, and stops as soon as the customer replies.</Alert>
+      {act.error && <Alert kind="error">{act.error}</Alert>}
+      <Card title="Open conversations awaiting the customer" className="!p-0 overflow-hidden">
+        {data.loops.length === 0 ? <Empty>No open follow-ups.</Empty> : data.loops.map((l) => {
+          const stop = stopReason(l, DEFAULT_FOLLOW_UP_RULES);
+          const due = dueFollowUp(l, DEFAULT_FOLLOW_UP_RULES, now);
+          return (
+            <div key={l.threadKey} className="border-b border-slate-100 px-3 py-3 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{names[l.businessId] ?? l.businessId}</span>
+                <Tag>{l.trigger.replace(/_/g, " ")}</Tag>
+                <span className="text-xs text-slate-500">sent {ago(l.sentAt)} · {l.followUpsSent} follow-up(s) drafted</span>
+                {stop ? <Tag>stopped: {stop.replace(/_/g, " ")}</Tag> : due ? <Tag tone="amber">follow-up due</Tag> : <Tag tone="violet">waiting</Tag>}
+              </div>
+              {!stop && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button kind="ghost" disabled={act.busy} onClick={() => act.run(() => actions.stopFollowUps(l.threadKey, "booking_confirmed"))}>Booked</Button>
+                  <Button kind="ghost" disabled={act.busy} onClick={() => act.run(() => actions.stopFollowUps(l.threadKey, "customer_declined"))}>Declined</Button>
+                  <Button kind="ghost" disabled={act.busy} onClick={() => act.run(() => actions.stopFollowUps(l.threadKey, "do_not_contact"))}>Do not contact</Button>
+                  <Button kind="ghost" disabled={act.busy} onClick={() => act.run(() => actions.stopFollowUps(l.threadKey, "owner_closed"))}>Stop</Button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </Card>
+      <Card title="Follow-up rules">
+        <ul className="space-y-1 text-sm">
+          {DEFAULT_FOLLOW_UP_RULES.map((r) => <li key={r.id}>{r.trigger.replace(/_/g, " ")} #{r.sequence}: after {r.afterWorkingDays ? `${r.afterWorkingDays} working days` : `${r.afterHours} hours`} {r.active ? "" : <Tag>off</Tag>}</li>)}
+        </ul>
+        <p className="mt-2 text-xs text-slate-500">Invoice reminders are off until your payment terms are entered and you switch them on.</p>
+      </Card>
+    </div>
+  );
+}
+
+export function AnalyticsPage() {
+  const { data } = useLoad(async (s) => {
+    const since = new Date(Date.now() - 30 * 86400_000).toISOString();
+    const [emails, usage, sends, businesses, feedback] = await Promise.all([s.repo.listEmails({ since, limit: 5000 }), s.repo.usageSince(since), s.repo.listSends(), s.repo.listBusinesses(), s.repo.listFeedback()]);
+    const drafts = await Promise.all(emails.map(async (e) => {
+      const d = await s.repo.getDraftForEmail(e.id);
+      return d ? { email: e, versions: await s.repo.listDraftVersions(d.id) } : null;
+    }));
+    return { emails, usage, sends, businesses, feedback, drafts: drafts.filter(Boolean) as { email: (typeof emails)[number]; versions: Awaited<ReturnType<typeof s.repo.listDraftVersions>> }[] };
+  });
+  if (!data) return <Loading />;
+  const emails = data.emails;
+  const by = <K extends string>(f: (e: (typeof emails)[number]) => K[]) => {
+    const m = new Map<K, number>();
+    for (const e of emails) for (const k of f(e)) m.set(k, (m.get(k) ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  };
+  const names = Object.fromEntries(data.businesses.map((b) => [b.id, b.name]));
+  const sent = data.drafts.filter((d) => ["sent", "sent_sandbox"].includes(d.email.state));
+  const unedited = sent.filter((d) => d.versions.every((v) => v.author === "ai")).length;
+  const turnaround = sent.map((d) => new Date(d.email.stateChangedAt).getTime() - new Date(d.email.receivedAt).getTime()).sort((a, b) => a - b);
+  const median = turnaround.length ? turnaround[Math.floor(turnaround.length / 2)] : null;
+  const est = estimatePerEmail({ classifyModel: "claude-haiku-5-5", draftModel: "claude-opus-5-5", classifyIn: 2500, classifyOut: 400, draftIn: 5000, draftOut: 600, cachedShare: 0.5 });
+  const perEmail = est.classifyUsd + est.draftUsd;
+  const prefs = recurringPreferences(data.feedback.map((f) => f.items));
+
+  const Table = ({ rows, label }: { rows: [string, number][]; label: (k: string) => string }) => (
+    <table className="w-full text-sm"><tbody>{rows.map(([k, n]) => <tr key={k} className="border-t border-slate-100"><td className="py-1">{label(k)}</td><td className="text-right tabular-nums">{n}</td></tr>)}</tbody></table>
+  );
+  return (
+    <div className="space-y-4">
+      <p className="text-xs text-slate-500">Last 30 days. Figures marked <b>measured</b> come from recorded events; <b>estimated</b> figures are planning numbers.</p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          ["Emails received", data.emails.length, "measured"],
+          ["Replies approved & sent", sent.length, "measured"],
+          ["Sent without edits", sent.length ? `${unedited}/${sent.length}` : "—", "measured"],
+          ["Median time to reply", median === null ? "—" : median < 3600_000 ? `${Math.round(median / 60000)} min` : `${(median / 3600_000).toFixed(1)} h`, "measured"],
+        ].map(([l, v, k]) => <div key={l as string} className="rounded-xl border border-slate-200 bg-white p-3"><div className="text-xl font-semibold tabular-nums">{v}</div><div className="text-xs text-slate-600">{l} <span className="text-slate-400">· {k}</span></div></div>)}
+      </div>
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card title="By business"><Table rows={by((e) => [e.businessId])} label={(k) => names[k] ?? k} /></Card>
+        <Card title="By category"><Table rows={by((e) => e.categories)} label={(k) => k.replace(/_/g, " ")} /></Card>
+        <Card title="By status"><Table rows={by((e) => [e.state])} label={(k) => k.replace(/_/g, " ")} /></Card>
+      </div>
+      <Card title="AI cost">
+        <p className="text-sm"><b>Measured:</b> {data.usage.calls} calls, ${(data.usage.costUsdMicros / 1e6).toFixed(2)} in the last 30 days.</p>
+        <p className="mt-1 text-sm"><b>Estimated:</b> about ${perEmail.toFixed(4)} per email (classification ${est.classifyUsd.toFixed(4)} + drafting ${est.draftUsd.toFixed(4)}), so roughly ${(perEmail * 1000).toFixed(2)} per 1,000 emails.</p>
+        <p className="mt-1 text-xs text-slate-500">Estimate assumes ~2,500/400 tokens to classify and ~5,000/600 to draft, half the input served from cache, at list prices as of {PRICES_AS_OF} (Haiku ${MODEL_PRICES_USD_PER_MTOK["claude-haiku-5-5"].input}/${MODEL_PRICES_USD_PER_MTOK["claude-haiku-5-5"].output}, Opus ${MODEL_PRICES_USD_PER_MTOK["claude-opus-5-5"].input}/${MODEL_PRICES_USD_PER_MTOK["claude-opus-5-5"].output} per million tokens). Check current prices before budgeting.</p>
+      </Card>
+      <Card title="Learning suggestions (need your approval)">
+        {prefs.length ? <ul className="ml-4 list-disc text-sm">{prefs.map((p) => <li key={p}>{p.replace(":", " — ")}</li>)}</ul> : <p className="text-sm text-slate-500">No recurring edit patterns yet. Suggestions appear after the same kind of edit is made at least three times; one-off prices and availability are never learnt.</p>}
+      </Card>
+    </div>
+  );
+}
+
+export function SettingsPage() {
+  const source = useSource();
+  const act = useAction();
+  const { data } = useLoad(async (s) => ({ settings: await s.repo.getSettings(), accounts: await s.repo.listAccounts(), businesses: await s.repo.listBusinesses(), notes: await s.repo.listNotifications(30) }));
+  const [phrase, setPhrase] = useState("");
+  const [budget, setBudget] = useState<string | null>(null);
+  const [ttl, setTtl] = useState<string | null>(null);
+  if (!data) return <Loading />;
+  const s = data.settings;
+  const names = Object.fromEntries(data.businesses.map((b) => [b.id, b.name]));
+  const update = (patch: Partial<SystemSettings>, msg: string) => act.run(() => source.repo.updateSettings(patch, source.userId), msg);
+  const connected = new URLSearchParams(location.hash.split("?")[1] ?? "").get("connected");
+
+  return (
+    <div className="space-y-4">
+      {connected && <Alert kind="ok">{connected} connected.</Alert>}
+      {act.error && <Alert kind="error">{act.error}</Alert>}
+      {act.notice && <Alert kind="ok">{act.notice}</Alert>}
+
+      <Card title="Sending mode">
+        {s.sendingMode === "sandbox" ? (
+          <>
+            <p className="text-sm text-slate-700"><b>Sandbox.</b> Approvals are recorded and checked exactly as in live mode, but no email reaches a customer.</p>
+            {source.actions.authoriseLive ? (
+              <div className="mt-3 space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
+                <p className="text-sm">To start delivering approved replies to customers, type <b>I authorise live email sending</b> below. Only the group owner can do this, and it is recorded in the audit log. Each reply still needs your approval.</p>
+                <input className={inputCls} value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="I authorise live email sending" />
+                <Button kind="danger" disabled={phrase !== "I authorise live email sending" || act.busy} onClick={() => act.run(() => source.actions.authoriseLive!(phrase), "Live sending authorised.")}>Authorise live sending</Button>
+              </div>
+            ) : (
+              <p className="mt-2 text-xs text-slate-500">This demo can never send real email. Live sending is available only in the connected deployment.</p>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-slate-700"><b>Live.</b> Authorised {fmtDate(s.liveSendingAuthorisedAt)}.</p>
+            <div className="mt-2"><Button disabled={act.busy} onClick={() => update({ sendingMode: "sandbox" }, "Switched back to sandbox.")}>Switch back to sandbox</Button></div>
+          </>
+        )}
+      </Card>
+
+      <Card title="AI controls">
+        <div className="space-y-3">
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={s.aiPaused} onChange={(e) => update({ aiPaused: e.target.checked }, e.target.checked ? "AI paused." : "AI resumed.")} /> Pause all AI processing (emails are still recorded)</label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Monthly AI budget £" hint="Processing pauses for the month when this is reached."><input className={inputCls} inputMode="decimal" value={budget ?? String(s.monthlyAiBudgetPence / 100)} onChange={(e) => setBudget(e.target.value)} /></Field>
+            <Field label="Approval valid for (hours)" hint="An approval expires if the reply is not sent within this time."><input className={inputCls} inputMode="numeric" value={ttl ?? String(s.approvalTtlMinutes / 60)} onChange={(e) => setTtl(e.target.value)} /></Field>
+          </div>
+          <Button disabled={act.busy || (budget === null && ttl === null)} onClick={() => update({ ...(budget !== null ? { monthlyAiBudgetPence: Math.round(Number(budget) * 100) } : {}), ...(ttl !== null ? { approvalTtlMinutes: Math.round(Number(ttl) * 60) } : {}) }, "Saved.").then(() => { setBudget(null); setTtl(null); })}>Save</Button>
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={s.historicalImportApproved} onChange={(e) => update({ historicalImportApproved: e.target.checked }, "Saved.")} /> Allow processing of emails received before an inbox was connected (off by default — older mail is recorded but not drafted)</label>
+        </div>
+      </Card>
+
+      <Card title="Connected inboxes">
+        {data.accounts.length === 0 ? <Empty>No inboxes yet. Inboxes are added by the administrator during setup (see the deployment guide).</Empty> : (
+          <ul className="divide-y divide-slate-100">
+            {data.accounts.map((a) => (
+              <li key={a.id} className="py-2 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{a.address}</span>
+                  <Tag>{a.provider === "gmail" ? "Google" : "Microsoft"}</Tag>
+                  <Tag tone={a.status === "connected" ? "violet" : "red"}>{a.status.replace(/_/g, " ")}</Tag>
+                  <span className="text-xs text-slate-500">{names[a.businessId] ?? a.businessId} · last checked {a.lastSyncAt ? ago(a.lastSyncAt) : "never"}{a.watchExpiresAt ? ` · push until ${fmtDate(a.watchExpiresAt)}` : ""}</span>
+                </div>
+                {source.actions.connectAccount && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button kind="ghost" disabled={act.busy} onClick={() => act.run(async () => { location.href = await source.actions.connectAccount!(a.id, "read"); })}>{a.authorised ? "Reconnect (read)" : "Connect (read only)"}</Button>
+                    <Button kind="ghost" disabled={act.busy || !a.authorised} onClick={() => act.run(async () => { location.href = await source.actions.connectAccount!(a.id, "send"); })}>Grant send permission</Button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card title="Notifications sent">
+        <p className="mb-2 text-xs text-slate-500">Alerts never contain customer names, addresses or message text — only a link to sign in and review.</p>
+        {data.notes.length ? <ul className="space-y-1 text-sm">{data.notes.map((n) => <li key={n.id}><Tag tone={n.level === "immediate" ? "red" : "slate"}>{n.level}</Tag> {n.safeText} <span className="text-xs text-slate-500">{fmtDate(n.at)} · {n.channel}{n.error ? ` · failed: ${n.error}` : ""}</span></li>)}</ul> : <Empty>None yet.</Empty>}
+      </Card>
+
+      {source.reset && <Card title="Demo"><Button kind="danger" onClick={source.reset}>Reset demo data</Button></Card>}
+      {source.signOut && <Button onClick={source.signOut}>Sign out</Button>}
+    </div>
+  );
+}
+
+export function AuditPage() {
+  const { data } = useLoad((s) => s.repo.listAudit(300));
+  if (!data) return <Loading />;
+  return (
+    <Card title="Audit log (append-only)" className="!p-0 overflow-hidden">
+      {data.length === 0 ? <Empty>No events.</Empty> : (
+        <ul className="divide-y divide-slate-100 text-sm">
+          {data.map((a) => (
+            <li key={a.id} className="px-3 py-2">
+              <div className="flex flex-wrap gap-2"><span className="font-medium">{a.action}</span><Tag>{a.entity}</Tag><span className="text-xs text-slate-500">{fmtDate(a.at)} · {a.actor}</span></div>
+              {a.entity === "email" ? <a className="text-xs text-slate-500 hover:underline" href={`#/email/${a.entityId}`}>{a.entityId}</a> : <span className="text-xs text-slate-500">{a.entityId}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}

@@ -129,6 +129,7 @@ export async function handleApi(req: Request, d: HttpDeps): Promise<Response> {
       case "snooze": await actions.snooze(body.emailId, userId, body.until); return json({ ok: true });
       case "assign": await actions.assign(body.emailId, userId, body.assignee); return json({ ok: true });
       case "close": await actions.close(body.emailId, userId); return json({ ok: true });
+      case "stop_follow_up": await actions.stopFollowUps(String(body.threadKey), userId, body.reason); return json({ ok: true });
       case "process": {
         const e = await d.repo.getEmail(body.emailId);
         if (!e || !(await canAct(d.repo, userId, e.businessId, "approver"))) return json({ error: "Not authorised" }, 403);

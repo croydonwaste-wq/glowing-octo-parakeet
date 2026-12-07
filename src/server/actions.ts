@@ -181,6 +181,15 @@ export class OwnerActions {
     const loop = (await this.repo.listOpenLoops()).find((l) => l.threadKey === key);
     if (loop) await this.repo.saveOpenLoop({ ...loop, closed: true });
   }
+
+  /** Owner stops a follow-up sequence (e.g. customer asked not to be contacted, or booked by phone). */
+  async stopFollowUps(threadKey: string, userId: Id, reason: "owner_closed" | "do_not_contact" | "customer_declined" | "booking_confirmed" | "invoice_paid") {
+    const loop = (await this.repo.listOpenLoops()).find((l) => l.threadKey === threadKey);
+    if (!loop || !(await canAct(this.repo, userId, loop.businessId, "approver"))) throw new ActionError("Not authorised");
+    const flag = { owner_closed: { closed: true }, do_not_contact: { doNotContact: true, closed: true }, customer_declined: { customerDeclined: true, closed: true }, booking_confirmed: { bookingConfirmed: true, closed: true }, invoice_paid: { invoicePaid: true, closed: true } }[reason];
+    await this.repo.saveOpenLoop({ ...loop, ...flag });
+    await this.repo.audit({ at: this.now().toISOString(), actor: userId, businessId: loop.businessId, entity: "follow_up", entityId: threadKey, action: "stopped", detail: { reason } });
+  }
 }
 
 const FOLLOW_UP_INSTRUCTION: Record<string, string> = {

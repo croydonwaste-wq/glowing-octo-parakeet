@@ -44,7 +44,7 @@ export function assessReview(e: ReviewEvidence): { category: ReviewCategory; che
       ok: quoteOk,
       detail: e.quote ? `Quote status: ${e.quote.status.replace(/_/g, " ")}` : e.quoteNeeded ? "No quote calculated" : "Not needed",
     },
-    { key: "availability", label: "Availability verified", ok: !e.datesMentioned || e.availabilityVerified, detail: e.datesMentioned && !e.availabilityVerified ? "Dates discussed but no verified availability" : undefined },
+    { key: "availability", label: e.availabilityVerified ? "Availability confirmed by owner" : "No unverified availability offered", ok: !e.datesMentioned || e.availabilityVerified, detail: e.datesMentioned && !e.availabilityVerified ? "Dates discussed but no verified availability" : undefined },
     { key: "history", label: "Previous correspondence reviewed", ok: e.historyReviewed },
     { key: "financial", label: "No unreviewed financial commitment", ok: !e.createsFinancialCommitment || quoteOk },
     { key: "contractual", label: "No contractual commitment", ok: !e.createsContractualCommitment },
