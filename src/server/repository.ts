@@ -119,6 +119,7 @@ export interface Repository {
 
   addNotification(n: NotificationRecord): Promise<void>;
   listNotifications(limit?: number): Promise<NotificationRecord[]>;
+  markNotificationsDelivered(ids: Id[], at: string): Promise<void>;
 
   addFeedback(f: { id: Id; draftId: Id; businessId: Id; items: FeedbackItem[]; at: string }): Promise<void>;
   listFeedback(businessId?: Id): Promise<{ id: Id; draftId: Id; businessId: Id; items: FeedbackItem[]; at: string }[]>;

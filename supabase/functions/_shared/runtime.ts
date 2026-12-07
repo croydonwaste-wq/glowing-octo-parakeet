@@ -78,6 +78,7 @@ export function runtime(): HttpDeps {
     oauth,
     secretStore,
     dashboardUrl: env("DASHBOARD_URL"),
+    channels,
   };
   return cached;
 }

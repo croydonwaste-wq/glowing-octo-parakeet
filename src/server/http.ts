@@ -7,6 +7,7 @@ import { OwnerActions, ActionError, runHousekeeping } from "./actions.ts";
 import { SendRefused, type SendEngine } from "./send-engine.ts";
 import { syncAccount, processQueue } from "./sync.ts";
 import { canAct } from "./repository.ts";
+import { sendDigest, type NotificationChannel } from "./notifier.ts";
 import { consentUrl, signState, verifyState, exchangeCode, type OAuthConfig, type SecretStore } from "./oauth.ts";
 
 /**
@@ -28,6 +29,8 @@ export interface HttpDeps {
   oauth?: OAuthConfig;
   secretStore?: SecretStore;
   dashboardUrl?: string;
+  /** Alert channels for the grouped (non-urgent) digest. */
+  channels?: NotificationChannel[];
   now?: () => Date;
 }
 
@@ -106,6 +109,7 @@ export async function handleScheduler(req: Request, d: HttpDeps): Promise<Respon
   const hk = await runHousekeeping(d.repo, now, undefined, d.pipeline);
   report.followUps = hk.due.length;
   report.woken = hk.woken.length;
+  report.digest = await sendDigest(d.repo, d.channels ?? [], d.dashboardUrl ?? "", now);
   return json(report);
 }
 

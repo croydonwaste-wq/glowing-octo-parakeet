@@ -226,6 +226,10 @@ export class MemoryRepository implements Repository {
 
   async addNotification(n: NotificationRecord) { this.state.notifications.push(clone(n)); this.changed(); }
   async listNotifications(limit = 100) { return clone(this.state.notifications.slice(-limit).reverse()); }
+  async markNotificationsDelivered(ids: Id[], at: string) {
+    for (const n of this.state.notifications) if (ids.includes(n.id)) n.deliveredAt = at;
+    this.changed();
+  }
 
   async addFeedback(f: { id: Id; draftId: Id; businessId: Id; items: FeedbackItem[]; at: string }) { this.state.feedback.push(clone(f)); this.changed(); }
   async listFeedback(businessId?: Id) { return clone(this.state.feedback.filter((f) => !businessId || f.businessId === businessId)); }

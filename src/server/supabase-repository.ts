@@ -249,6 +249,10 @@ export class SupabaseRepository implements Repository {
     return (must(await this.db.from("notifications").select("*").order("at", { ascending: false }).limit(limit)) as Row[]).map((r) => ({ id: r.id, at: r.at, businessId: r.business_id, emailId: r.email_id, level: r.level, title: r.title, safeText: r.safe_text, channel: r.channel, deliveredAt: r.delivered_at ?? undefined, error: r.error ?? undefined }));
   }
 
+  async markNotificationsDelivered(ids: Id[], at: string) {
+    if (ids.length) must(await this.db.from("notifications").update({ delivered_at: at }).in("id", ids));
+  }
+
   async addFeedback(f: { id: Id; draftId: Id; businessId: Id; items: FeedbackItem[]; at: string }) {
     must(await this.db.from("feedback_records").insert({ draft_id: f.draftId, business_id: f.businessId, items: f.items, at: f.at }));
   }

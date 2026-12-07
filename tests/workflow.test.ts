@@ -371,3 +371,28 @@ describe("audit trail", () => {
     expect((await ctx.repo.listAudit(500)).find((a) => a.action === "state:awaiting_approval->approved")?.actor).toBe("owner");
   });
 });
+
+describe("notifications", () => {
+  it("groups non-urgent alerts into an hourly digest with no customer data, and links to the dashboard route", async () => {
+    const { sendDigest, TelegramChannel } = await import("../src/server/notifier.ts");
+    const ctx = setup();
+    await ingestAndProcess(ctx, msg({ from: { name: "Sam Customer", address: "sam@customer.example" } }));
+    await ingestAndProcess(ctx, msg({ from: { name: "Kim Other", address: "kim@customer.example" } }));
+    const bodies: string[] = [];
+    const fakeFetch = (async (_url: string, init: RequestInit) => { bodies.push(String(init.body)); return new Response("{}"); }) as unknown as typeof fetch;
+    const channel = new TelegramChannel("token", "chat", fakeFetch);
+    const r1 = await sendDigest(ctx.repo, [channel], "https://dash.example/", T0);
+    expect(r1).toEqual({ sent: true, count: 2 });
+    const text = JSON.parse(bodies[0]).text as string;
+    expect(text).toContain("2 new draft(s)");
+    expect(text).toContain("Guildford Rubbish Removal: 2");
+    expect(text).toContain("https://dash.example/#/");
+    expect(text).not.toMatch(/Sam|Kim|customer\.example|GU1/);
+    // Nothing pending → nothing sent; a new alert within the hour waits for the next digest.
+    expect((await sendDigest(ctx.repo, [channel], "https://dash.example", T0)).sent).toBe(false);
+    await ingestAndProcess(ctx, msg());
+    expect((await sendDigest(ctx.repo, [channel], "https://dash.example", new Date(T0.getTime() + 10 * 60_000))).sent).toBe(false);
+    expect((await sendDigest(ctx.repo, [channel], "https://dash.example", new Date(T0.getTime() + 61 * 60_000))).sent).toBe(true);
+    expect(bodies).toHaveLength(2);
+  });
+});
