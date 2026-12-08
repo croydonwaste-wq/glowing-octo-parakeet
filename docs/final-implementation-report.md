@@ -126,7 +126,7 @@ Follow [deployment-guide.md](deployment-guide.md) in order. It covers the databa
 | Auth | Public sign-ups off, 12-character minimum password, two-factor available |
 | Dashboard | Hosted on Netlify (`thriving-marigold-76ee0c.netlify.app`); set as the Auth site URL, allowed redirect and API origin. From outside it returned Netlify's login page (401), so check the site is claimed and its visitor access is as intended |
 | Owner user | Created by the owner; given the group-owner role |
-| Croydon Waste | Inactive, prices unapproved, inbox disconnected, sending mode **sandbox** |
+| Croydon Waste | Activated by the owner. Inbox info@croydonwaste.co.uk connected read-only over IMAP (verified with a real poll). Prices awaiting approval. Sending mode **sandbox** |
 
 ## Current blockers
 
