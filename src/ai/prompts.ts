@@ -54,6 +54,7 @@ export function businessBlock(input: AnalyseInput): string {
     `Trade: ${b.vertical.replace(/_/g, " ")}`,
     p.registeredName ? `Registered name: ${p.registeredName}` : "",
     p.companyNumber ? `Company number: ${p.companyNumber}` : "",
+    p.registeredOffice ? `Registered office: ${p.registeredOffice}` : "",
     `VAT: ${p.vatStatus === "registered" ? `registered${p.vatNumber ? " (" + p.vatNumber + ")" : ""}` : p.vatStatus === "not_registered" ? "not VAT registered" : "status not confirmed — do not mention VAT"}`,
     p.phone ? `Phone: ${p.phone}` : "",
     p.whatsapp ? `WhatsApp: ${p.whatsapp}` : "",

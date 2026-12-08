@@ -100,6 +100,8 @@ export interface BusinessProfile {
   tradingName: string;
   registeredName?: string;
   companyNumber?: string;
+  /** Registered office address (limited companies). */
+  registeredOffice?: string;
   vatNumber?: string;
   vatStatus: VatStatus;
   /** VAT rate in basis points (2000 = 20%). Only used when vatStatus is "registered". */

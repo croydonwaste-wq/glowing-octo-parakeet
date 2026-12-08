@@ -32,13 +32,13 @@ export class OfflineLlm implements Llm {
     if (carMake) fields.push({ key: "make_model", value: `${carMake[1]} ${carMake[2]}` });
     if (/\b(sofa|mattress|fridge|freezer|furniture|bags?|garden waste|rubble|household|boxes|wardrobe|junk|rubbish)\b/.test(lower))
       fields.push({ key: "waste_type", value: (lower.match(/\b(sofa|mattress|fridge|freezer|furniture|garden waste|rubble|household waste|boxes|wardrobe|junk|rubbish)\b/) ?? ["general"])[0] });
-    if (/\b(van ?load|full load|half (a )?load|quarter load|\d+ bags?|single item|few items)\b/.test(lower))
-      fields.push({ key: "quantity", value: (lower.match(/\b(van ?load|full load|half (a )?load|quarter load|\d+ bags?|single item|few items)\b/) ?? [""])[0] });
+    if (/\b(van ?load|full (load|van)|three[- ]quarters? (of )?(a )?(van|load)|half (a |of a )?(load|van)|quarter (of a )?(load|van)|\d+ bags?|single item|few items)\b/.test(lower))
+      fields.push({ key: "quantity", value: (lower.match(/\b(van ?load|full (load|van)|three[- ]quarters? (of )?(a )?(van|load)|half (a |of a )?(load|van)|quarter (of a )?(load|van)|\d+ bags?|single item|few items)\b/) ?? [""])[0] });
     if (/\b(boiler|radiator|leak|tap|pipe|toilet|heating|hot water)\b/.test(lower)) fields.push({ key: "problem", value: subject.slice(0, 80) });
     if (/\b(socket|fuse|trip|lights?|wiring|consumer unit|power)\b/.test(lower) && input.business.vertical === "electrical") fields.push({ key: "problem", value: subject.slice(0, 80) });
 
     let loadBand: string | null = null;
-    const bandMap: [RegExp, string][] = [[/\b(full (van ?)?load|van ?load)\b/, "full"], [/\bhalf (a )?load\b/, "half"], [/\bquarter load\b/, "quarter"], [/\b(single item|few items|\d bags?)\b/, "min"]];
+    const bandMap: [RegExp, string][] = [[/\bthree[- ]quarters? (of )?(a )?(van|load)\b/, "three_quarter"], [/\b(full (van ?)?load|full van|van ?load)\b/, "full"], [/\bhalf (a |of a )?(load|van)\b/, "half"], [/\bquarter (of a )?(load|van)\b/, "quarter"], [/\b(single item|few items|\d bags?)\b/, "min"]];
     for (const [re, code] of bandMap) if (re.test(lower) && input.vocabulary.loadBands.some((b) => b.code === code)) { loadBand = code; break; }
     const items = input.vocabulary.itemKeys.filter((k) => lower.includes(k.replace(/_/g, " "))).map((key) => ({ key, qty: 1 }));
     const serviceKey = input.vocabulary.serviceKeys[0] ?? null;

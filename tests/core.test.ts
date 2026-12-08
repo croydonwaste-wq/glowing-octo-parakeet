@@ -264,21 +264,22 @@ describe("owner-supplied details (Croydon Waste)", async () => {
   });
 
   it("invents nothing the owner did not supply, and proposes website prices unapproved", () => {
-    expect(CROYDON_WASTE_PROFILE.licences).toEqual([]);
-    expect(CROYDON_WASTE_PROFILE.insurance).toBeUndefined();
-    expect(CROYDON_WASTE_PROFILE.operatingHours).toBeUndefined();
+    expect(CROYDON_WASTE_PROFILE.licences).toEqual([]); // registration number not supplied
+    expect(CROYDON_WASTE_PROFILE.cancellationPolicy).not.toMatch(/£/); // fee amount not supplied
+    expect(CROYDON_WASTE_PROFILE.signature).toContain("Registered office: 566 Streatham High Road");
     expect(croydonWasteProposedRules("x").every((r) => !r.approved)).toBe(true);
   });
 
-  it("prices nothing until the owner approves the proposed rules, then quotes the website figures with 20% VAT", () => {
+  it("prices nothing until the owner approves the proposed rules, then quotes the website figures plus 20% VAT", () => {
     const croydon = applyOwnerSupplied(seedBusinesses()).find((b) => b.slug === "croydon-waste")!;
     expect(croydon.active).toBe(false);
     const proposed = croydonWasteProposedRules(croydon.id);
     const req = { serviceKey: "rubbish_removal", loadBand: "half" };
     expect(calculateQuote(croydon, proposed, req).totalPence).toBeNull();
     const q = calculateQuote(croydon, proposed.map((r) => ({ ...r, approved: true })), req);
-    expect(q.totalPence).toBe(22000);
-    expect(q.vatPence).toBe(3667);
+    expect(q.netPence).toBe(22000);
+    expect(q.vatPence).toBe(4400);
+    expect(q.totalPence).toBe(26400);
   });
 
   it("allows the registered company name in Croydon Waste emails even though it matches another trading name", () => {
@@ -288,6 +289,6 @@ describe("owner-supplied details (Croydon Waste)", async () => {
     expect(crossBusinessLeaks("See londonrubbishclearances.co.uk", croydon, all)).toHaveLength(1);
     // …and another business still may not quote Croydon Waste's details.
     const guildford = all.find((b) => b.slug === "guildford-rubbish-removal")!;
-    expect(crossBusinessLeaks("Call 020 8798 2063 or visit croydonwaste.co.uk", guildford, all).length).toBeGreaterThan(0);
+    expect(crossBusinessLeaks("Call 0203 488 4529 or visit croydonwaste.co.uk", guildford, all).length).toBeGreaterThan(0);
   });
 });

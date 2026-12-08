@@ -95,6 +95,7 @@ function BusinessDetail({ business }: { business: Business }) {
           {text("tradingName", "Trading name")}
           {text("registeredName", "Registered company name")}
           {text("companyNumber", "Company number", "Copy from Companies House")}
+          {text("registeredOffice", "Registered office address")}
           <Field label="VAT status"><select className={inputCls} value={p.vatStatus} onChange={(e) => set("vatStatus", e.target.value as VatStatus)}><option value="unknown">Not set</option><option value="registered">VAT registered</option><option value="not_registered">Not VAT registered</option></select></Field>
           {p.vatStatus === "registered" && (
             <>

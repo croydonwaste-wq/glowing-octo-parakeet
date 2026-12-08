@@ -30,25 +30,28 @@ These 19 businesses are loaded from the brief. **All are inactive.** Nothing is 
 
 Domains are stored as **identity markers**, so one business's details can never appear in another's email. Please correct any domain that is wrong, and add phone numbers and other names that belong to each business.
 
-## Croydon Waste (details supplied 8 December 2026)
+## Croydon Waste (details confirmed by the owner, 8 December 2026)
 
-Loaded from the owner's details (`src/core/owner-supplied.ts`, and migration `20261208000001_croydon_waste_profile.sql`). **Still inactive.**
+Loaded from `src/core/owner-supplied.ts` and migration `20261208000001_croydon_waste_profile.sql`. **Still inactive until activated in the dashboard.**
 
 | Field | Value |
 |---|---|
-| Registered name / company number | London Rubbish Clearances LTD / 16430434 |
-| VAT | Registered, 20%, VAT number 531 5366 05 (format checksum valid) |
-| Phone | 020 8798 2063 |
+| Legal entity | London Rubbish Clearances LTD, registered in England and Wales, company number 16430434 |
+| Registered office | 566 Streatham High Road, London SW16 3QQ |
+| VAT | Registered, 20%, VAT number 531 5366 05 (format checksum valid). Prices have VAT added on top. |
+| Phone / WhatsApp | 0203 488 4529 / 07760 212996 |
 | Website | www.croydonwaste.co.uk |
+| Hours | 24 hours a day, 7 days a week |
 | Area | Postcode areas SW, KT, TW, CR, SE, TN, E, W, N, NW |
+| Services | Rubbish removal, house clearance, garden waste, office clearance, builders' waste, Christmas tree collection, and other non-hazardous clearance within that scope |
 | Not offered | Asbestos, hazardous waste, sharps |
-| Payment terms | Payment is due on receipt of invoice |
-| Writing style | Friendly, professional and concise |
-| Signature (proposed) | Kind regards / Croydon Waste / 020 8798 2063 / www.croydonwaste.co.uk |
+| Payment | Due on receipt of invoice |
+| Cancellation | 24 hours' notice; later cancellations incur a fee (amount not stated) |
+| Waste carrier | Under London Rubbish Clearances LTD's registration (number not yet supplied, so never stated) |
+| Insurance | Public liability cover held; mentioned only if the customer asks |
+| Signature | Phone, WhatsApp and website, plus the company disclosure line (trading name, registration, registered office, VAT number) |
 
-**Proposed, not approved:** the van-load prices and the £30 kerbside Christmas tree price from the website. These are not used until approved in the dashboard; their VAT treatment is unconfirmed.
-
-**Still needed:** services offered; waste carrier registration; opening hours wording; booking and cancellation wording; which phone/WhatsApp numbers to show (the website uses 0203 488 4529 and 07760 212996); insurance wording; registered office address.
+**Prices awaiting approval in the dashboard** (from the website, VAT added on top): single item £50, quarter van £150, half van £220, three-quarter van £290, full van £400, kerbside Christmas tree from £30. For example, a half van is quoted as £264 including £44 VAT.
 
 ## Profile fields
 
