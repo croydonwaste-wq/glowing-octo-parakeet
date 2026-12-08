@@ -115,9 +115,9 @@ export class OwnerActions {
     return outcome;
   }
 
-  async send(draftId: Id, userId: Id, idempotencyKey: string): Promise<SendOutcome> {
+  async send(draftId: Id, userId: Id, idempotencyKey: string, resendUnconfirmed = false): Promise<SendOutcome> {
     const { current } = await this.load(draftId, userId);
-    const outcome = await this.sender.sendApproved({ draftVersionId: current.id, userId, idempotencyKey });
+    const outcome = await this.sender.sendApproved({ draftVersionId: current.id, userId, idempotencyKey, resendUnconfirmed });
     await this.afterSend(draftId, outcome);
     return outcome;
   }

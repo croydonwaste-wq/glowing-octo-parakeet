@@ -9,6 +9,8 @@ export interface AttachmentStore {
   get(sha256: string): Promise<{ filename: string; mimeType: string; content: Uint8Array } | null>;
 }
 
+const UNCONFIRMED = "The mail server may already have delivered this reply, and it cannot confirm either way. It will not be resent automatically. Check your Sent folder or with the customer; the business owner can then choose to resend.";
+
 export interface SendDeps {
   repo: Repository;
   /** Resolve the provider for an account. Not called at all in sandbox mode. */
@@ -41,7 +43,11 @@ export class SendEngine {
     this.now = deps.now ?? (() => new Date());
   }
 
-  async sendApproved(args: { draftVersionId: Id; userId: Id; idempotencyKey: string }): Promise<SendOutcome> {
+  /**
+   * `resendUnconfirmed`: the owner has checked (e.g. with the customer) that an earlier attempt whose
+   * delivery could not be confirmed did not arrive, and asks to send again. Owner role only.
+   */
+  async sendApproved(args: { draftVersionId: Id; userId: Id; idempotencyKey: string; resendUnconfirmed?: boolean }): Promise<SendOutcome> {
     const { repo } = this.deps;
     const version = await repo.getDraftVersion(args.draftVersionId);
     if (!version) throw new SendRefused(["Draft version not found."]);
@@ -52,6 +58,7 @@ export class SendEngine {
 
     // 1. Authorisation of the person pressing send.
     if (!(await canAct(repo, args.userId, draft.businessId, "approver"))) throw new SendRefused(["You are not authorised to send for this business."]);
+    if (args.resendUnconfirmed && !(await canAct(repo, args.userId, draft.businessId, "owner"))) throw new SendRefused(["Only the business owner can resend a reply whose delivery is unconfirmed."]);
 
     // Idempotency: a version that already went out is never sent again.
     const prior = await repo.getSendForVersion(version.id);
@@ -153,6 +160,14 @@ export class SendEngine {
     if (record.status === "unknown" || record.status === "submitted" || (record.status === "failed" && record.attempts > 0)) {
       const found = await sender.findSent(account!, { rfcMessageId: record.rfcMessageId, approvalRef: record.approvalId });
       if (found) return this.confirm(record, found.providerMessageId, "Found in Sent items after earlier uncertain attempt", email.id, args.userId, draft.businessId, version.final.bodyText, email.providerThreadId, account!.id, version.id);
+      // Plain SMTP: "not in Sent" does not prove "not delivered". Only the owner may decide to resend.
+      if (record.status === "unknown" && sender.sentFolderAuthoritative === false && !args.resendUnconfirmed) {
+        await repo.transition(email.id, "sending_failed", "system", "Delivery unconfirmed; owner must decide whether to resend");
+        return { status: "failed", record, error: UNCONFIRMED, retryable: false };
+      }
+      if (record.status === "unknown" && args.resendUnconfirmed) {
+        await repo.audit({ at: this.now().toISOString(), actor: args.userId, businessId: draft.businessId, entity: "send", entityId: record.id, action: "resend_unconfirmed_authorised" });
+      }
     }
 
     record = await repo.updateSend(record.id, { status: "submitted", attempts: record.attempts + 1 });
@@ -173,7 +188,8 @@ export class SendEngine {
       await repo.transition(email.id, "sending_failed", "system", pe.message);
       await repo.addNotification({ id: newId("ntf"), at: this.now().toISOString(), businessId: draft.businessId, emailId: email.id, level: "immediate", title: "Email sending failed", safeText: `A reply could not be confirmed as sent (${pe.kind}). Open the dashboard to retry.`, channel: "dashboard" });
       await repo.audit({ at: this.now().toISOString(), actor: "system", businessId: draft.businessId, entity: "send", entityId: record.id, action: "failed", detail: { kind: pe.kind, message: pe.message } });
-      return { status: "failed", record, error: pe.message, retryable: pe.kind !== "rejected" };
+      const unconfirmed = pe.ambiguous && sender.sentFolderAuthoritative === false;
+      return { status: "failed", record, error: unconfirmed ? `${pe.message}. ${UNCONFIRMED}` : pe.message, retryable: pe.kind !== "rejected" && !unconfirmed };
     }
   }
 

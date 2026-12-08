@@ -7,6 +7,8 @@ import { ClaudeLlm } from "./app/ai/claude.ts";
 import { OfflineLlm } from "./app/ai/offline.ts";
 import { GmailProvider } from "./app/providers/gmail.ts";
 import { GraphProvider } from "./app/providers/graph.ts";
+import { ImapSmtpProvider } from "./app/providers/imap.ts";
+import type { Connector } from "./app/providers/socket.ts";
 import { VaultTokenSource, type SecretStore, type OAuthConfig } from "./app/server/oauth.ts";
 import { TelegramChannel, type NotificationChannel } from "./app/server/notifier.ts";
 import { graphClientState, type HttpDeps } from "./app/server/http.ts";
@@ -50,7 +52,11 @@ export function runtime(): HttpDeps {
   const graphKey = env("GRAPH_CLIENT_STATE_KEY");
   const gmail = new GmailProvider(tokens, fetch, 20000, env("GMAIL_PUBSUB_TOPIC"));
   const graph = new GraphProvider(tokens, fetch, 20000, env("GRAPH_NOTIFICATION_URL") ?? `${required("SUPABASE_URL")}/functions/v1/graph-notify`, graphKey ? (a) => graphClientState(graphKey, a.id) : undefined);
-  const providerFor = (a: EmailAccount) => (a.provider === "gmail" ? gmail : graph);
+  // IMAP/SMTP (e.g. A2 Hosting): implicit TLS with certificate verification. Outbound 25 and 587
+  // are blocked on Supabase Edge Functions, so only 993 (IMAP) and 465 (SMTP) are used.
+  const mailConnector: Connector = (hostname, port) => Deno.connectTls({ hostname, port });
+  const imap = new ImapSmtpProvider({ password: (a, purpose) => secretStore.get(a.id, purpose) }, mailConnector, { maxBatch: 10 });
+  const providerFor = (a: EmailAccount) => (a.provider === "gmail" ? gmail : a.provider === "imap" ? imap : graph);
 
   // Without a Claude key the system still runs, using the clearly-labelled offline demo AI.
   const llm = env("ANTHROPIC_API_KEY")
@@ -79,6 +85,7 @@ export function runtime(): HttpDeps {
     secretStore,
     dashboardUrl: env("DASHBOARD_URL"),
     channels,
+    mailConnector,
   };
   return cached;
 }

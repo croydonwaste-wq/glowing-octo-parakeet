@@ -30,7 +30,7 @@ const toEmail = (r: Row): InboundEmail => ({
 });
 
 const toBusiness = (r: Row): Business => ({ id: r.id, slug: r.slug, name: r.name, vertical: r.vertical, active: r.active, profile: r.profile, identityMarkers: r.identity_markers ?? [], updatedAt: r.updated_at });
-const toAccount = (r: Row): EmailAccount => ({ id: r.id, businessId: r.business_id, provider: r.provider, address: r.address, displayName: r.display_name, authorised: r.authorised, status: r.status, connectedAt: r.connected_at ?? undefined, lastSyncAt: r.last_sync_at ?? undefined, watchExpiresAt: r.watch_expires_at ?? undefined, watchId: r.watch_id ?? undefined, cursor: r.cursor ?? undefined });
+const toAccount = (r: Row): EmailAccount => ({ id: r.id, businessId: r.business_id, provider: r.provider, address: r.address, displayName: r.display_name, authorised: r.authorised, status: r.status, connectedAt: r.connected_at ?? undefined, lastSyncAt: r.last_sync_at ?? undefined, watchExpiresAt: r.watch_expires_at ?? undefined, watchId: r.watch_id ?? undefined, cursor: r.cursor ?? undefined, server: r.server ?? undefined, sendEnabled: r.send_enabled ?? false });
 const toVersion = (r: Row): DraftVersion => ({ id: r.id, draftId: r.draft_id, version: r.version, author: r.author, final: r.final, contentHash: r.content_hash, createdAt: r.created_at, blocks: r.blocks ?? [], warnings: r.warnings ?? [] });
 const toDraft = (r: Row): Draft => ({ id: r.id, emailId: r.email_id, businessId: r.business_id, currentVersionId: r.current_version_id, reviewCategory: r.review_category, reviewChecklist: r.review_checklist ?? [], uncertainties: r.uncertainties ?? [], missingInformation: r.missing_information ?? [], suggestedNextSteps: r.suggested_next_steps ?? [], quotationId: r.quotation_id, createdAt: r.created_at });
 const toApproval = (r: Row): Approval => ({ id: r.id, draftVersionId: r.draft_version_id, contentHash: r.content_hash, approvedBy: r.approved_by, approvedAt: r.approved_at, expiresAt: r.expires_at, revokedAt: r.revoked_at ?? undefined, threadFingerprint: r.thread_fingerprint });
@@ -92,6 +92,8 @@ export class SupabaseRepository implements Repository {
     if (p.authorised !== undefined) row.authorised = p.authorised;
     if (p.connectedAt) row.connected_at = p.connectedAt;
     if (p.watchId) row.watch_id = p.watchId;
+    if (p.server) row.server = p.server;
+    if (p.sendEnabled !== undefined) row.send_enabled = p.sendEnabled;
     must(await this.db.from("email_accounts").update(row).eq("id", id));
   }
 

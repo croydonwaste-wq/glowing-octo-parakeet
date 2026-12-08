@@ -259,6 +259,12 @@ function Workspace({ email, business, draft, version, versions, approved, sendSt
           </div>
         )}
         {sendStatus && <p className="mt-3 text-xs text-slate-600">Send record: <b>{sendStatus}</b></p>}
+        {sendStatus === "unknown" && email.state === "sending_failed" && actions.resendUnconfirmed && (
+          <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
+            <p>The mail server may already have delivered this reply but could not confirm it. Check your mailbox's Sent folder, or ask the customer, before resending. Only the business owner can resend.</p>
+            <Button kind="danger" disabled={act.busy} onClick={() => { if (confirm("Send this reply again? The customer may receive it twice.")) void act.run(() => actions.resendUnconfirmed!(draft.id), (r) => (r.status === "sent" ? "Resent and accepted by the mail server." : `Send failed: ${"error" in r ? r.error : r.status}`)); }}>Resend anyway</Button>
+          </div>
+        )}
         {act.error && <div className="mt-3"><Alert kind="error">{act.error}</Alert></div>}
         {act.notice && <div className="mt-3"><Alert kind="ok">{act.notice}</Alert></div>}
       </Card>

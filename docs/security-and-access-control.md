@@ -22,7 +22,8 @@ Browser sessions cannot write emails, drafts, approvals, send records or the aud
 | Secret | Where it lives |
 |---|---|
 | Claude API key, Google and Microsoft client secrets, webhook tokens, cron secret, Telegram token | Supabase Edge Function secrets (`supabase secrets set`). Never in the repository, the browser bundle or the docs. |
-| OAuth refresh tokens, per inbox and per purpose (read/send) | Supabase Vault. The `email_account_secrets` table has no client policies. |
+| OAuth refresh tokens, and IMAP mailbox passwords, per inbox and per purpose (read/send) | Supabase Vault. The `email_account_secrets` table has no client policies. A password is sent once from the dashboard to the `api` function over HTTPS, checked against the mail server, stored, and never returned or logged. |
+| IMAP/SMTP server names | `email_accounts.server`. Not secret; a database check refuses a `password` key there. Only the `api` function, with the password re-entered, may change them, so a stored password cannot be redirected to another server. |
 | Supabase service-role key | Edge Function environment only (provided by Supabase). |
 | Dashboard | Only the public Supabase URL and anon key (`VITE_…`). |
 
@@ -77,3 +78,4 @@ The audit log is append-only, enforced by a trigger. It records:
 - No multi-factor authentication is enforced on dashboard sign-in. You can turn on MFA in Supabase Auth settings; it is recommended for the group owner.
 - No rate limiting on the `api` function beyond Supabase defaults.
 - No external penetration test has been carried out.
+- IMAP/SMTP mailboxes use the mailbox password itself, not a limited token. Anyone with owner access can therefore cause the system to log in as that mailbox. Use a strong, unique mailbox password, and change it in cPanel if an owner account is ever compromised.

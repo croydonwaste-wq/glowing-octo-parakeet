@@ -7,6 +7,7 @@ A working multi-business email triage, drafting and **mandatory human-approval**
 - **Domain engine** (TypeScript): state machine, exact-text approval, deterministic quotation engine, safety rules, loop prevention, prompt-injection defences, draft validators, review categories, follow-ups, learning suggestions.
 - **Claude integration**: classification with Haiku 5.5, drafting with Opus 5.5. The output is structured and the AI never sets prices.
 - **Gmail and Microsoft 365 integrations**: read and send permissions are separate. Push plus polling. Sending is idempotent and reconciles against Sent items.
+- **IMAP/SMTP integration** for mailboxes on ordinary hosting such as A2 Hosting (Croydon Waste's `info@croydonwaste.co.uk`): read-only IMAP polling on port 993, SMTP on port 465. The password is stored in Vault. An uncertain send is never repeated automatically.
 - **Supabase backend**:
   - schema with row-level security;
   - database triggers that independently enforce approval and send rules;
@@ -19,7 +20,7 @@ A working multi-business email triage, drafting and **mandatory human-approval**
 
 ## Completed and tested
 
-99 automated tests pass. See [testing-report.md](testing-report.md) for the list and the mapping to the brief's requirements. A browser test of the built dashboard also passed on mobile and desktop.
+119 automated tests pass. See [testing-report.md](testing-report.md) for the list and the mapping to the brief's requirements. A browser test of the built dashboard also passed on mobile and desktop.
 
 | Area | Status |
 |---|---|
@@ -32,6 +33,7 @@ A working multi-business email triage, drafting and **mandatory human-approval**
 | Exact-text approval, invalidated by edits, new customer messages, expiry or revocation | Done, tested in code and in Postgres |
 | Sandbox sending; live sending only after owner authorisation | Done, tested |
 | Idempotent sending; Sent-folder check after a timeout; sent only when confirmed | Done, tested with a fake provider |
+| IMAP/SMTP mailboxes (A2 Hosting) | Done, tested against a fake IMAP/SMTP server |
 | Deduplication, loop prevention, no historical import | Done, tested |
 | Attachment screening (block executables, macros, oversize, unknown types) | Done, tested |
 | Follow-ups (need approval, stop on reply or owner action) | Done, tested |
@@ -48,6 +50,7 @@ These need credentials that were not available. **They should be treated as unpr
 
 - Claude API calls (`src/ai/claude.ts`): the drafting quality and real cost are unknown.
 - Gmail and Microsoft Graph: OAuth, push, polling and sending.
+- IMAP/SMTP against the real A2 Hosting server: login, TLS certificate name, whether Supabase allows outbound port 465, polling and sending.
 - Supabase deployment: the migrations against real Supabase, the Vault migration, Edge Functions, and pg_cron.
 - Dashboard against Supabase (sign-in, reads under RLS, API calls).
 
@@ -82,7 +85,7 @@ These need credentials that were not available. **They should be treated as unpr
 ### Information only you can confirm
 
 1. **Which businesses are trading**, and which to activate first.
-2. **For each inbox:** the address, and whether it is Google Workspace, personal Gmail, or Microsoft 365/Outlook.
+2. **For each inbox:** the address, and whether it is Google Workspace, personal Gmail, Microsoft 365/Outlook, or ordinary hosting with IMAP/SMTP (as Croydon Waste's A2 Hosting mailbox is).
 3. **For each business:**
    - VAT status, rate and number;
    - registered name and company number;

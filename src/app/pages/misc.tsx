@@ -2,7 +2,7 @@ import { useState } from "react";
 import { DEFAULT_FOLLOW_UP_RULES, dueFollowUp, stopReason } from "../../core/followups.ts";
 import { recurringPreferences } from "../../core/feedback.ts";
 import { MODEL_PRICES_USD_PER_MTOK, PRICES_AS_OF, estimatePerEmail } from "../../ai/cost.ts";
-import type { SystemSettings } from "../../core/types.ts";
+import type { EmailAccount, SystemSettings } from "../../core/types.ts";
 import { Alert, Button, Card, Empty, Field, Loading, Tag, ago, fmtDate, inputCls, useAction, useLoad, useSource } from "../ui.tsx";
 
 export function FollowUpsPage() {
@@ -167,11 +167,12 @@ export function SettingsPage() {
               <li key={a.id} className="py-2 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{a.address}</span>
-                  <Tag>{a.provider === "gmail" ? "Google" : "Microsoft"}</Tag>
+                  <Tag>{a.provider === "gmail" ? "Google" : a.provider === "imap" ? "IMAP/SMTP" : "Microsoft"}</Tag>
+                  {a.provider === "imap" && <Tag tone={a.sendEnabled ? "violet" : undefined}>{a.sendEnabled ? "send permitted" : "read only"}</Tag>}
                   <Tag tone={a.status === "connected" ? "violet" : "red"}>{a.status.replace(/_/g, " ")}</Tag>
-                  <span className="text-xs text-slate-500">{names[a.businessId] ?? a.businessId} · last checked {a.lastSyncAt ? ago(a.lastSyncAt) : "never"}{a.watchExpiresAt ? ` · push until ${fmtDate(a.watchExpiresAt)}` : ""}</span>
+                  <span className="text-xs text-slate-500">{names[a.businessId] ?? a.businessId} · last checked {a.lastSyncAt ? ago(a.lastSyncAt) : "never"}{a.provider === "imap" ? " · checked by polling every few minutes" : a.watchExpiresAt ? ` · push until ${fmtDate(a.watchExpiresAt)}` : ""}</span>
                 </div>
-                {source.actions.connectAccount && (
+                {a.provider === "imap" ? <ImapConnect account={a} /> : source.actions.connectAccount && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Button kind="ghost" disabled={act.busy} onClick={() => act.run(async () => { location.href = await source.actions.connectAccount!(a.id, "read"); })}>{a.authorised ? "Reconnect (read)" : "Connect (read only)"}</Button>
                     <Button kind="ghost" disabled={act.busy || !a.authorised} onClick={() => act.run(async () => { location.href = await source.actions.connectAccount!(a.id, "send"); })}>Grant send permission</Button>
@@ -210,5 +211,41 @@ export function AuditPage() {
         </ul>
       )}
     </Card>
+  );
+}
+
+/** Password-based mailbox (e.g. A2 Hosting / cPanel). The password goes to the server API once, is checked, then stored in Vault. */
+function ImapConnect({ account }: { account: EmailAccount }) {
+  const source = useSource();
+  const act = useAction();
+  const srv = account.server;
+  const [imapHost, setImapHost] = useState(srv?.imapHost ?? "");
+  const [smtpHost, setSmtpHost] = useState(srv?.smtpHost ?? "");
+  const [username, setUsername] = useState(srv?.username ?? account.address);
+  const [password, setPassword] = useState("");
+  const [sendPassword, setSendPassword] = useState("");
+  if (!source.actions.connectImap) return <p className="mt-2 text-xs text-slate-500">Connecting a mailbox needs the deployed server (not available in the demo).</p>;
+  return (
+    <div className="mt-2 space-y-3 rounded-lg border border-slate-200 p-3">
+      <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void act.run(() => source.actions.connectImap!(account.id, password, { imapHost, smtpHost, username, imapPort: 993, smtpPort: 465 }), (m) => m).then(() => setPassword("")); }}>
+        <p className="text-xs text-slate-600">Reading uses IMAP (SSL, port 993) and never marks mail as read, moves or deletes it. Only mail arriving after you connect is processed.</p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <Field label="Incoming (IMAP) server"><input className={inputCls} value={imapHost} onChange={(e) => setImapHost(e.target.value)} autoComplete="off" /></Field>
+          <Field label="Outgoing (SMTP) server"><input className={inputCls} value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} autoComplete="off" /></Field>
+          <Field label="Username"><input className={inputCls} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" /></Field>
+        </div>
+        <Field label="Mailbox password" hint="Checked with the mail server, then stored encrypted. It is never shown again."><input className={inputCls} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></Field>
+        <Button type="submit" kind="ghost" disabled={act.busy || !password}>{account.authorised ? "Check and reconnect (read)" : "Check and connect (read only)"}</Button>
+      </form>
+      {account.authorised && source.actions.enableImapSend && (
+        <form className="space-y-2 border-t border-slate-100 pt-3" onSubmit={(e) => { e.preventDefault(); void act.run(() => source.actions.enableImapSend!(account.id, sendPassword), (m) => m).then(() => setSendPassword("")); }}>
+          <p className="text-xs text-slate-600">Send permission is separate. It checks the SMTP login (SSL, port 465) without sending anything. Replies are still only sent after you approve each one, and only once live sending is authorised.</p>
+          <Field label="Mailbox password (again)"><input className={inputCls} type="password" value={sendPassword} onChange={(e) => setSendPassword(e.target.value)} autoComplete="new-password" /></Field>
+          <Button type="submit" kind="ghost" disabled={act.busy || !sendPassword}>{account.sendEnabled ? "Re-check send permission" : "Grant send permission"}</Button>
+        </form>
+      )}
+      {act.error && <Alert kind="error">{act.error}</Alert>}
+      {act.notice && <Alert kind="ok">{act.notice}</Alert>}
+    </div>
   );
 }

@@ -18,7 +18,11 @@ export interface ParsedMessage {
   labels?: string[];
 }
 
-export type ProviderErrorKind = "timeout" | "network" | "auth" | "rejected" | "rate_limited" | "not_found";
+/**
+ * "unavailable": the server refused or could not be reached *before* accepting anything, so the
+ * message was definitely not sent and a retry is safe.
+ */
+export type ProviderErrorKind = "timeout" | "network" | "auth" | "rejected" | "rate_limited" | "not_found" | "unavailable";
 
 export class ProviderError extends Error {
   constructor(public kind: ProviderErrorKind, message: string, public status?: number) {
@@ -45,6 +49,12 @@ export interface SendOptions {
 }
 
 export interface MailSender {
+  /**
+   * False when the provider's Sent folder is NOT proof of delivery (plain SMTP: the copy is saved
+   * separately, after submission). After an ambiguous failure such a sender is never retried
+   * automatically, because "not in Sent" does not mean "not sent".
+   */
+  readonly sentFolderAuthoritative?: boolean;
   send(account: EmailAccount, final: FinalEmail, opts: SendOptions): Promise<{ providerMessageId: string; raw?: string }>;
   /** Look in the provider's Sent items for a message we may already have sent. */
   findSent(account: EmailAccount, opts: { rfcMessageId: string; approvalRef: string }): Promise<{ providerMessageId: string } | null>;

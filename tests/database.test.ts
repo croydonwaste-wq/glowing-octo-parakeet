@@ -81,6 +81,23 @@ describe("database guarantees (real migrations on embedded Postgres)", () => {
     expect(rules.every((r) => !r.approved)).toBe(true);
   });
 
+  it("adds Croydon Waste's A2 Hosting inbox as IMAP, disconnected, with no password stored", async () => {
+    const a = await one<{ provider: string; authorised: boolean; status: string; send_enabled: boolean; server: Record<string, unknown> }>(`select provider, authorised, status, send_enabled, server from email_accounts where address = 'info@croydonwaste.co.uk'`);
+    expect(a).toMatchObject({ provider: "imap", authorised: false, status: "disconnected", send_enabled: false });
+    expect(a.server).toEqual({ imapHost: "mail.croydonwaste.co.uk", imapPort: 993, smtpHost: "mail.croydonwaste.co.uk", smtpPort: 465, username: "info@croydonwaste.co.uk" });
+    expect((await one<{ n: number }>(`select count(*)::int as n from email_account_secrets s join email_accounts a on a.id = s.account_id where a.address = 'info@croydonwaste.co.uk'`)).n).toBe(0);
+  });
+
+  it("never stores a password in IMAP server settings, and owners cannot repoint the server without reconnecting", async () => {
+    await expect(db.query(`insert into email_accounts (business_id,provider,address,display_name,server) values ($1,'imap','x@guildford.example','X','{"imapHost":"a.b","imapPort":993,"smtpHost":"a.b","smtpPort":465,"username":"x","password":"p"}')`, [ids.g])).rejects.toThrow(/email_accounts_imap_server/);
+    await expect(db.query(`insert into email_accounts (business_id,provider,address,display_name) values ($1,'imap','y@guildford.example','Y')`, [ids.g])).rejects.toThrow(/email_accounts_imap_server/);
+    const acc = (await one<{ id: string }>(`insert into email_accounts (business_id,provider,address,display_name,server) values ($1,'imap','z@guildford.example','Z','{"imapHost":"mail.guildford.example","imapPort":993,"smtpHost":"mail.guildford.example","smtpPort":465,"username":"z"}') returning id`, [ids.g])).id;
+    await expect(as(OWNER, () => db.query(`update email_accounts set server = jsonb_set(server, '{imapHost}', '"evil.example"') where id = $1`, [acc]))).rejects.toThrow(/reconnecting/);
+    await as(OWNER, () => db.query(`update email_accounts set authorised = false where id = $1`, [acc])); // other owner edits still allowed
+    await as(null, () => db.query(`update email_accounts set server = jsonb_set(server, '{imapHost}', '"mail2.guildford.example"') where id = $1`, [acc])); // the API (service role) may
+    expect((await one<{ h: string }>(`select server->>'imapHost' as h from email_accounts where id = $1`, [acc])).h).toBe("mail2.guildford.example");
+  });
+
   it("state transition table matches the TypeScript state machine exactly", async () => {
     const rows = (await db.query<{ from_state: string; to_state: string }>(`select from_state::text, to_state::text from email_state_transitions`)).rows;
     const sql = rows.map((r) => `${r.from_state}->${r.to_state}`).sort();

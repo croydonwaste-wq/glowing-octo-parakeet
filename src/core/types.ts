@@ -152,7 +152,18 @@ export interface KnowledgeEntry {
   updatedBy: Id | null;
 }
 
-export type ProviderKind = "gmail" | "microsoft";
+export type ProviderKind = "gmail" | "microsoft" | "imap";
+
+/** Server details for an IMAP/SMTP mailbox (e.g. cPanel hosting). Not secret; the password lives in Vault. */
+export interface MailServerSettings {
+  imapHost: string;
+  imapPort: number; // 993, implicit TLS
+  smtpHost: string;
+  smtpPort: number; // 465, implicit TLS
+  username: string;
+  /** Sent folder name, if not discovered automatically (cPanel/Dovecot usually "INBOX.Sent"). */
+  sentFolder?: string;
+}
 
 export interface EmailAccount {
   id: Id;
@@ -169,7 +180,11 @@ export interface EmailAccount {
   watchExpiresAt?: IsoDate;
   /** Provider subscription id (Microsoft Graph) so renewals extend rather than duplicate. */
   watchId?: string;
-  cursor?: string; // Gmail historyId or Graph delta link
+  cursor?: string; // Gmail historyId, Graph delta link, or IMAP "uidvalidity:lastUid"
+  /** IMAP/SMTP accounts only. */
+  server?: MailServerSettings;
+  /** Whether send permission has been granted (separately from reading). */
+  sendEnabled?: boolean;
 }
 
 export interface AttachmentMeta {

@@ -1,6 +1,6 @@
 # Mailroom — AI email drafting with mandatory human approval
 
-Mailroom watches several business inboxes (Gmail / Google Workspace and Microsoft 365 / Outlook). For each email it:
+Mailroom watches several business inboxes (Gmail / Google Workspace, Microsoft 365 / Outlook, and IMAP/SMTP mailboxes on ordinary hosting such as A2 Hosting). For each email it:
 
 - classifies it and sets a priority;
 - prices it from **owner-approved** rules (never from AI guesses);
@@ -16,7 +16,7 @@ It is sandbox by default. Live sending needs explicit owner authorisation.
 ```bash
 npm ci
 npm run dev        # open the printed URL: a sandbox demo with sample businesses and emails
-npm test           # 99 tests: engine, workflow, providers, real SQL migrations on embedded Postgres, HTTP handlers
+npm test           # 119 tests: engine, workflow, providers (incl. a fake IMAP/SMTP server), real SQL migrations on embedded Postgres, HTTP handlers
 npm run build      # typecheck + production PWA build
 ```
 
@@ -28,7 +28,7 @@ Without `VITE_SUPABASE_URL` the dashboard runs entirely in the browser. It uses 
 |---|---|
 | `src/core/` | Domain rules: state machine, approval hashing, quotation engine, safety, loop guard, injection defences, validators, review, follow-ups, learning |
 | `src/ai/` | Claude client (structured outputs, caching), offline stand-in, prompts, cost table |
-| `src/providers/` | Gmail and Microsoft Graph clients, MIME builder |
+| `src/providers/` | Gmail, Microsoft Graph and IMAP/SMTP clients, MIME builder and parser |
 | `src/server/` | Repository (memory / Supabase), pipeline, send engine, owner actions, OAuth, sync, HTTP handlers, notifications |
 | `src/app/` | React dashboard (PWA) |
 | `supabase/migrations/` | Schema, RLS, approval/send triggers, seed businesses (inactive), Vault functions |
@@ -51,4 +51,4 @@ Start with **[docs/final-implementation-report.md](docs/final-implementation-rep
 
 ## Status
 
-The engine, database rules and dashboard are built and tested. **Claude, Gmail, Microsoft Graph and the Supabase deployment have not been exercised with real credentials.** See the final report.
+The engine, database rules and dashboard are built and tested. **Claude, Gmail, Microsoft Graph, the A2 Hosting IMAP/SMTP mailbox and the Supabase deployment have not been exercised with real credentials.** See the final report.

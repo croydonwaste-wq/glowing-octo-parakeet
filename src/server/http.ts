@@ -9,6 +9,10 @@ import { syncAccount, processQueue } from "./sync.ts";
 import { canAct } from "./repository.ts";
 import { sendDigest, type NotificationChannel } from "./notifier.ts";
 import { consentUrl, signState, verifyState, exchangeCode, type OAuthConfig, type SecretStore } from "./oauth.ts";
+import type { MailServerSettings } from "../core/types.ts";
+import type { Connector } from "../providers/socket.ts";
+import { testImapLogin, testSmtpLogin } from "../providers/imap.ts";
+import { ProviderError } from "../providers/types.ts";
 
 /**
  * Framework-free HTTP handlers (Request → Response). Supabase Edge Functions wrap these; tests call
@@ -29,6 +33,8 @@ export interface HttpDeps {
   oauth?: OAuthConfig;
   secretStore?: SecretStore;
   dashboardUrl?: string;
+  /** Opens TLS connections to IMAP/SMTP servers (Deno.connectTls in production). */
+  mailConnector?: Connector;
   /** Alert channels for the grouped (non-urgent) digest. */
   channels?: NotificationChannel[];
   now?: () => Date;
@@ -143,10 +149,14 @@ export async function handleApi(req: Request, d: HttpDeps): Promise<Response> {
         if (!d.oauth) return json({ error: "OAuth not configured" }, 503);
         const account = await d.repo.getAccount(body.accountId);
         if (!account || !(await canAct(d.repo, userId, account.businessId, "owner"))) return json({ error: "Only the business owner can connect an inbox" }, 403);
+        if (account.provider === "imap") return json({ error: "This mailbox connects with its password, not a sign-in link" }, 400);
         const purpose = body.purpose === "send" ? "send" : "read";
         const state = await signState({ accountId: account.id, purpose, userId, exp: Date.now() + 10 * 60_000 }, d.oauth.stateSecret);
         return json({ url: consentUrl(d.oauth, account.provider, purpose, state, account.address) });
       }
+      case "resend_unconfirmed": return json(await actions.send(body.draftId, userId, body.idempotencyKey, true));
+      case "connect_imap": return await connectImap(d, userId, body);
+      case "enable_imap_send": return await enableImapSend(d, userId, body);
       default: return json({ error: `Unknown action ${body.action}` }, 400);
     }
   } catch (e) {
@@ -171,4 +181,78 @@ export async function handleOAuthCallback(req: Request, d: HttpDeps): Promise<Re
   await d.repo.updateAccount(account.id, { authorised: true, status: "connected", ...(account.connectedAt ? {} : { connectedAt: now }) });
   await d.repo.audit({ at: now, actor: state.userId, businessId: account.businessId, entity: "account", entityId: account.id, action: state.purpose === "send" ? "send_permission_granted" : "connected" });
   return Response.redirect(`${d.dashboardUrl ?? "/"}#/settings?connected=${encodeURIComponent(account.address)}`, 302);
+}
+
+const HOST = /^(?=.{1,253}$)(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+
+/** Validate owner-entered server details. Hostnames only (no IPs, no localhost); TLS ports only. */
+export function validateServer(input: Record<string, unknown> | undefined, base: MailServerSettings | undefined): MailServerSettings | string {
+  const v = { ...(base ?? {}), ...(input ?? {}) } as Record<string, unknown>;
+  const s: MailServerSettings = {
+    imapHost: String(v.imapHost ?? "").trim().toLowerCase(),
+    imapPort: Number(v.imapPort),
+    smtpHost: String(v.smtpHost ?? "").trim().toLowerCase(),
+    smtpPort: Number(v.smtpPort),
+    username: String(v.username ?? "").trim(),
+    ...(v.sentFolder ? { sentFolder: String(v.sentFolder).trim().slice(0, 200) } : {}),
+  };
+  for (const h of [s.imapHost, s.smtpHost]) if (!HOST.test(h) || /^[\d.]+$/.test(h) || h.endsWith(".local") || h.endsWith(".internal")) return `"${h}" is not a valid mail server name`;
+  if (s.imapPort !== 993) return "IMAP must use port 993 (SSL/TLS)";
+  if (s.smtpPort !== 465) return "SMTP must use port 465 (SSL/TLS). Ports 25 and 587 are blocked by Supabase Edge Functions.";
+  if (!s.username || s.username.length > 320 || /[\r\n\0]/.test(s.username)) return "Enter the mailbox username (usually the full email address)";
+  return s;
+}
+
+const sameServer = (a?: MailServerSettings, b?: MailServerSettings) => !!a && !!b && a.imapHost === b.imapHost && a.smtpHost === b.smtpHost && a.username === b.username && a.imapPort === b.imapPort && a.smtpPort === b.smtpPort;
+
+function connectionError(e: unknown) {
+  if (e instanceof ProviderError && e.kind === "auth") return "The mail server did not accept the username and password.";
+  return `Could not connect to the mail server: ${e instanceof Error ? e.message : String(e)}`;
+}
+
+// deno-lint-ignore no-explicit-any
+async function connectImap(d: HttpDeps, userId: Id, body: Record<string, any>): Promise<Response> {
+  if (!d.mailConnector || !d.secretStore) return json({ error: "IMAP is not configured on the server" }, 503);
+  const account = await d.repo.getAccount(body.accountId);
+  if (!account || !(await canAct(d.repo, userId, account.businessId, "owner"))) return json({ error: "Only the business owner can connect an inbox" }, 403);
+  if (account.provider !== "imap") return json({ error: "This inbox is not an IMAP/SMTP mailbox" }, 400);
+  const password = typeof body.password === "string" ? body.password : "";
+  if (!password || password.length > 1024) return json({ error: "Enter the mailbox password" }, 400);
+  const server = validateServer(body.server, account.server);
+  if (typeof server === "string") return json({ error: server }, 400);
+  let cursor: string;
+  try {
+    ({ cursor } = await testImapLogin(d.mailConnector, server, password));
+  } catch (e) {
+    await d.repo.audit({ at: new Date().toISOString(), actor: userId, businessId: account.businessId, entity: "account", entityId: account.id, action: "connect_failed", detail: { provider: "imap", host: server.imapHost } });
+    return json({ error: connectionError(e) }, 400);
+  }
+  await d.secretStore.put(account.id, "read", password, ["imap:read"], null);
+  const now = (d.now?.() ?? new Date()).toISOString();
+  const keepCursor = account.cursor && account.cursor.split(":")[0] === cursor.split(":")[0] && sameServer(account.server, server);
+  const changed = !sameServer(account.server, server);
+  await d.repo.updateAccount(account.id, { server, authorised: true, status: "connected", cursor: keepCursor ? account.cursor : cursor, ...(account.connectedAt ? {} : { connectedAt: now }), ...(changed ? { sendEnabled: false } : {}) });
+  await d.repo.audit({ at: now, actor: userId, businessId: account.businessId, entity: "account", entityId: account.id, action: "connected", detail: { provider: "imap", host: server.imapHost } });
+  return json({ ok: true, message: changed && account.sendEnabled ? "Connected. The server details changed, so send permission must be granted again." : "Connected. The login was checked; mail arriving from now on will be picked up." });
+}
+
+// deno-lint-ignore no-explicit-any
+async function enableImapSend(d: HttpDeps, userId: Id, body: Record<string, any>): Promise<Response> {
+  if (!d.mailConnector || !d.secretStore) return json({ error: "IMAP is not configured on the server" }, 503);
+  const account = await d.repo.getAccount(body.accountId);
+  if (!account || !(await canAct(d.repo, userId, account.businessId, "owner"))) return json({ error: "Only the business owner can grant send permission" }, 403);
+  if (account.provider !== "imap" || !account.server) return json({ error: "This inbox is not an IMAP/SMTP mailbox" }, 400);
+  if (!account.authorised) return json({ error: "Connect the inbox for reading first" }, 409);
+  const password = typeof body.password === "string" ? body.password : "";
+  if (!password || password.length > 1024) return json({ error: "Enter the mailbox password" }, 400);
+  try {
+    await testSmtpLogin(d.mailConnector, account.server, account.address, password);
+  } catch (e) {
+    return json({ error: connectionError(e) }, 400);
+  }
+  await d.secretStore.put(account.id, "send", password, ["smtp:send"], null);
+  await d.repo.updateAccount(account.id, { sendEnabled: true });
+  const now = (d.now?.() ?? new Date()).toISOString();
+  await d.repo.audit({ at: now, actor: userId, businessId: account.businessId, entity: "account", entityId: account.id, action: "send_permission_granted", detail: { provider: "imap", host: account.server.smtpHost } });
+  return json({ ok: true, message: "Send permission granted. The SMTP login was checked; nothing was sent. Live sending still needs your separate authorisation." });
 }

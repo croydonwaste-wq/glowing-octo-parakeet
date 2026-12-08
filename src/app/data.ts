@@ -6,7 +6,7 @@ import { Pipeline } from "../server/pipeline.ts";
 import { SendEngine, type SendOutcome } from "../server/send-engine.ts";
 import { OwnerActions } from "../server/actions.ts";
 import { OfflineLlm } from "../ai/offline.ts";
-import type { Approval, DraftVersion, FinalEmail, Id, Pence } from "../core/types.ts";
+import type { Approval, DraftVersion, FinalEmail, Id, MailServerSettings, Pence } from "../core/types.ts";
 import type { ToneInstruction } from "../ai/llm.ts";
 import { demoState, sampleEmails } from "./demo.ts";
 
@@ -24,6 +24,10 @@ export interface ActionsPort {
   process(emailId: Id): Promise<unknown>;
   stopFollowUps(threadKey: string, reason: "owner_closed" | "do_not_contact" | "customer_declined" | "booking_confirmed" | "invoice_paid"): Promise<void>;
   connectAccount?(accountId: Id, purpose: "read" | "send"): Promise<string>;
+  /** IMAP/SMTP mailboxes: the password is sent once to the server API, checked, and stored in Vault. */
+  connectImap?(accountId: Id, password: string, server?: Partial<MailServerSettings>): Promise<string>;
+  enableImapSend?(accountId: Id, password: string): Promise<string>;
+  resendUnconfirmed?(draftId: Id): Promise<SendOutcome>;
   authoriseLive?(phrase: string): Promise<void>;
 }
 
@@ -123,6 +127,9 @@ export function createSupabaseSource(db: SupabaseClient, userId: Id): DataSource
       process: (emailId) => call({ action: "process", emailId }),
       stopFollowUps: (threadKey, reason) => call({ action: "stop_follow_up", threadKey, reason }),
       connectAccount: async (accountId, purpose) => (await call<{ url: string }>({ action: "connect_account", accountId, purpose })).url,
+      connectImap: async (accountId, password, server) => (await call<{ message: string }>({ action: "connect_imap", accountId, password, server })).message,
+      enableImapSend: async (accountId, password) => (await call<{ message: string }>({ action: "enable_imap_send", accountId, password })).message,
+      resendUnconfirmed: (draftId) => call({ action: "resend_unconfirmed", draftId, idempotencyKey: idem() }),
       authoriseLive: async (phrase) => {
         const { error } = await db.rpc("authorise_live_sending", { confirm: phrase });
         if (error) throw new Error(error.message);
