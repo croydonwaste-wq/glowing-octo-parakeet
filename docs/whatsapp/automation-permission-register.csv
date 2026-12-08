@@ -1,0 +1,29 @@
+action,description,earliest_mode,enabled_by_default,never_automatic,conditions_checked_in_code,status
+greeting,Greeting plus the automated-assistant disclosure,2,no,no,None beyond standard checks,implemented and tested
+request_photos,Ask the customer for photos,2,no,no,Standard checks,implemented and tested
+request_details,"Ask for missing details (postcode, access, dates…)",2,no,no,Standard checks,implemented and tested
+faq_answer,Answer from owner-approved knowledge entries only,2,no,no,"No money, bookings or commitments in the text",implemented and tested
+service_information,Approved description of services,2,no,no,Same as FAQ,implemented and tested
+operating_hours,Opening hours from the business profile,2,no,no,Same as FAQ,implemented and tested
+payment_procedure,How payment works (never bank details),2,no,no,Bank details always blocked,implemented and tested
+human_handover_ack,Fixed text: a member of staff will reply,2,no,no,Sent even after takeover; fixed wording only,implemented and tested
+opt_out_confirmation,Confirm an opt-out,2,no,no,Only message allowed to an opted-out customer,implemented and tested
+safety_guidance,safety guidance,never,no,yes,Always held for a person,implemented and tested
+fixed_price_quote,Price calculated by code from approved rules,3,no,no,Quote must be 'calculated' with 'verified' confidence; every £ figure must come from the rules; photos received; no uncertain photo estimate,implemented and tested
+appointment_reminder,Reminder of an owner-confirmed booking,3,no,no,Booking confirmed by owner and not cancelled; approved template outside 24h,implemented and tested
+quote_follow_up,Follow-up after a quotation (max 2),3,no,no,"Approved template outside 24h; stops on reply, opt-out, booking or close",implemented and tested
+document_delivery,Send an issued document,3,no,no,"Same business, same job, issued, shareable, hash matches, phone matches or owner verified",implemented and tested
+review_request,Ask for a Google review after the owner marks the job done,3,no,no,Sent to every completed job (no selection); no incentive wording; not while a complaint is open,implemented and tested
+booking_confirmation,Confirm a booking the owner has confirmed,3,no,no,Owner-confirmed booking or owner-entered availability,implemented and tested
+unverified_quote,unverified quote,never,no,yes,Always held for a person,implemented and tested
+bespoke_pricing,bespoke pricing,never,no,yes,Always held for a person,implemented and tested
+discount,discount,never,no,yes,Always held for a person,implemented and tested
+commercial_terms,commercial terms,never,no,yes,Always held for a person,implemented and tested
+booking_proposal,booking proposal,never,no,yes,Always held for a person,implemented and tested
+appointment_cancellation,appointment cancellation,never,no,yes,Always held for a person,implemented and tested
+refund_or_compensation,refund or compensation,never,no,yes,Always held for a person,implemented and tested
+complaint_response,complaint response,never,no,yes,Always held for a person,implemented and tested
+legal_response,legal response,never,no,yes,Always held for a person,implemented and tested
+payment_details,payment details,never,no,yes,Always held for a person,implemented and tested
+technical_advice,technical advice,never,no,yes,Always held for a person,implemented and tested
+other,other,never,no,yes,Always held for a person,implemented and tested
