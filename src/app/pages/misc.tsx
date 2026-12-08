@@ -244,6 +244,34 @@ function ImapConnect({ account }: { account: EmailAccount }) {
           <Button type="submit" kind="ghost" disabled={act.busy || !sendPassword}>{account.sendEnabled ? "Re-check send permission" : "Grant send permission"}</Button>
         </form>
       )}
+      {account.authorised && source.actions.imapFolders && <FolderPicker account={account} />}
+      {act.error && <Alert kind="error">{act.error}</Alert>}
+      {act.notice && <Alert kind="ok">{act.notice}</Alert>}
+    </div>
+  );
+}
+
+/** Choose extra folders to check, e.g. one a mail rule files enquiries into. */
+function FolderPicker({ account }: { account: EmailAccount }) {
+  const source = useSource();
+  const act = useAction();
+  const [folders, setFolders] = useState<string[] | null>(null);
+  const [chosen, setChosen] = useState<string[]>(account.server?.watchFolders ?? []);
+  const toggle = (f: string) => setChosen((c) => (c.includes(f) ? c.filter((x) => x !== f) : [...c, f]));
+  return (
+    <div className="space-y-2 border-t border-slate-100 pt-3">
+      <p className="text-xs text-slate-600">Folders checked: <b>Inbox{(account.server?.watchFolders ?? []).length ? `, ${account.server!.watchFolders!.join(", ")}` : ""}</b>. Add any folder that a mail rule files enquiries into. Sent, Drafts, Trash and Junk are never checked.</p>
+      {folders === null ? (
+        <Button kind="ghost" disabled={act.busy} onClick={() => void act.run(async () => { const r = await source.actions.imapFolders!(account.id); setFolders(r.folders); setChosen(r.watching); })}>Choose folders to check</Button>
+      ) : (
+        <div className="space-y-1">
+          {folders.length === 0 && <p className="text-xs text-slate-500">No other folders found.</p>}
+          {folders.map((f) => (
+            <label key={f} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={chosen.includes(f)} onChange={() => toggle(f)} /> {f.replace(/^INBOX[./]/i, "")}</label>
+          ))}
+          <Button kind="ghost" disabled={act.busy} onClick={() => void act.run(() => source.actions.setImapFolders!(account.id, chosen), (m) => m).then(() => setFolders(null))}>Save folders</Button>
+        </div>
+      )}
       {act.error && <Alert kind="error">{act.error}</Alert>}
       {act.notice && <Alert kind="ok">{act.notice}</Alert>}
     </div>

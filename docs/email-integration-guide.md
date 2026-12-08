@@ -87,6 +87,7 @@ Points to know:
 - **Ports.** Supabase Edge Functions block outbound ports 25 and 587, so only **993** (IMAP) and **465** (SMTP) are accepted. Supabase's documentation does not mention 465 either way, so the first real connection is also the test of that.
 - **Read-only.** Folders are opened with `EXAMINE` and messages are fetched with `BODY.PEEK`, so mail is never marked as read, moved or deleted. Your own mail app is unaffected.
 - **No push.** New mail is picked up by the scheduler's poll, every 5 minutes by default.
+- **Other folders.** If a mail rule files enquiries into a folder (Croydon Waste uses one called `do7`), choose it under **Choose folders to check**. Each folder is read the same read-only way. Mail already in a folder when you add it is not imported. Sent, Drafts, Trash and Junk can never be chosen, so replies are never mistaken for enquiries. If a watched folder is later deleted, the Inbox keeps being read.
 - **Large mail.** Messages over 15 MB are not downloaded. The owner is told to read them in the mailbox.
 - **Threading.** IMAP has no conversation id, so a conversation is identified by its first `Message-ID`, taken from `References` or `In-Reply-To`. A customer whose mail program drops those headers starts a new thread in the dashboard.
 - **Sent copies.** SMTP does not keep a copy, so after each send a copy is saved in the mailbox's Sent folder (found automatically; cPanel uses `INBOX.Sent`).

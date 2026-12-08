@@ -163,6 +163,8 @@ export interface MailServerSettings {
   username: string;
   /** Sent folder name, if not discovered automatically (cPanel/Dovecot usually "INBOX.Sent"). */
   sentFolder?: string;
+  /** Extra folders to watch besides INBOX (e.g. "INBOX.do7" where a mail rule files enquiries). */
+  watchFolders?: string[];
 }
 
 export interface EmailAccount {

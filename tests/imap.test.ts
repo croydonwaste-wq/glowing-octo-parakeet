@@ -111,6 +111,48 @@ describe("IMAP reading (A2 Hosting / cPanel style server)", () => {
   });
 });
 
+describe("watching extra folders (e.g. a mail rule that files enquiries into do7)", () => {
+  const WITH_DO7: EmailAccount = { ...ACCOUNT, server: { ...SERVER, watchFolders: ["INBOX.do7"] } };
+
+  it("starts each new folder from 'now', then picks up new mail in it, keeping the old Inbox cursor", async () => {
+    const srv = new FakeMailServer();
+    srv.deliver(CUSTOMER_MAIL.replace("q1@", "old@"), undefined, "INBOX.do7"); // already filed before watching
+    const p = new ImapSmtpProvider(PASSWORDS, srv.connector);
+    const first = await p.listNew({ ...WITH_DO7, cursor: "1700:0" }); // cursor in the original Inbox-only format
+    expect(first.messageIds).toEqual([]);
+    expect(JSON.parse(first.cursor)).toEqual({ INBOX: "1700:0", "INBOX.do7": "1900:1" });
+    srv.deliver(CUSTOMER_MAIL, undefined, "INBOX.do7");
+    srv.deliver(CUSTOMER_MAIL.replace("q1@", "q2@"));
+    const next = await p.listNew({ ...WITH_DO7, cursor: first.cursor });
+    expect(next.messageIds).toEqual(["1700:1", "INBOX.do7/1900:2"]);
+    const m = await p.getMessage(WITH_DO7, "INBOX.do7/1900:2");
+    expect(m).toMatchObject({ rfcMessageId: "<q1@customer.example>", labels: ["INBOX.do7"] });
+    expect(srv.imapLog.some((l) => /SELECT|STORE|EXPUNGE|MOVE/i.test(l))).toBe(false);
+  });
+
+  it("keeps reading the Inbox if a watched folder is deleted", async () => {
+    const srv = new FakeMailServer();
+    srv.deliver(CUSTOMER_MAIL);
+    const r = await new ImapSmtpProvider(PASSWORDS, srv.connector).listNew({ ...ACCOUNT, server: { ...SERVER, watchFolders: ["INBOX.gone"] }, cursor: "1700:0" });
+    expect(r.messageIds).toEqual(["1700:1"]);
+  });
+
+  it("lets the owner choose folders but never Sent, Trash or Junk", async () => {
+    const ctx = setup();
+    const srv = new FakeMailServer();
+    ctx.state.accounts.push({ ...ACCOUNT, businessId: "guildford" });
+    const provider = new ImapSmtpProvider(PASSWORDS, srv.connector);
+    const d: HttpDeps = { repo: ctx.repo, pipeline: ctx.pipeline, sendEngine: ctx.engine, providerFor: () => provider, authenticate: async (req) => (req.headers.get("authorization") === "Bearer owner-jwt" ? "owner" : "viewer"), secrets: {}, now: () => T0 };
+    const call = (body: object, who = "owner-jwt") => handleApi(new Request("https://x/api", { method: "POST", headers: { authorization: `Bearer ${who}` }, body: JSON.stringify(body) }), d);
+    const list = await (await call({ action: "imap_folders", accountId: "acc-cw" })).json();
+    expect(list.folders).toEqual(["INBOX.do7"]);
+    expect((await call({ action: "set_imap_folders", accountId: "acc-cw", folders: ["INBOX.Sent"] })).status).toBe(400);
+    expect((await call({ action: "set_imap_folders", accountId: "acc-cw", folders: ["INBOX.do7"] }, "viewer-jwt")).status).toBe(403);
+    expect((await call({ action: "set_imap_folders", accountId: "acc-cw", folders: ["INBOX.do7"] })).status).toBe(200);
+    expect((await ctx.repo.getAccount("acc-cw"))!.server!.watchFolders).toEqual(["INBOX.do7"]);
+  });
+});
+
 describe("SMTP sending (port 465) with Sent-folder copy", () => {
   it("sends once, keeps Bcc out of the headers, dot-stuffs, and saves a copy in Sent", async () => {
     const srv = new FakeMailServer();

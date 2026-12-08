@@ -27,6 +27,8 @@ export interface ActionsPort {
   /** IMAP/SMTP mailboxes: the password is sent once to the server API, checked, and stored in Vault. */
   connectImap?(accountId: Id, password: string, server?: Partial<MailServerSettings>): Promise<string>;
   enableImapSend?(accountId: Id, password: string): Promise<string>;
+  imapFolders?(accountId: Id): Promise<{ folders: string[]; watching: string[] }>;
+  setImapFolders?(accountId: Id, folders: string[]): Promise<string>;
   resendUnconfirmed?(draftId: Id): Promise<SendOutcome>;
   authoriseLive?(phrase: string): Promise<void>;
 }
@@ -128,6 +130,8 @@ export function createSupabaseSource(db: SupabaseClient, userId: Id): DataSource
       stopFollowUps: (threadKey, reason) => call({ action: "stop_follow_up", threadKey, reason }),
       connectAccount: async (accountId, purpose) => (await call<{ url: string }>({ action: "connect_account", accountId, purpose })).url,
       connectImap: async (accountId, password, server) => (await call<{ message: string }>({ action: "connect_imap", accountId, password, server })).message,
+      imapFolders: (accountId) => call({ action: "imap_folders", accountId }),
+      setImapFolders: async (accountId, folders) => (await call<{ message: string }>({ action: "set_imap_folders", accountId, folders })).message,
       enableImapSend: async (accountId, password) => (await call<{ message: string }>({ action: "enable_imap_send", accountId, password })).message,
       resendUnconfirmed: (draftId) => call({ action: "resend_unconfirmed", draftId, idempotencyKey: idem() }),
       authoriseLive: async (phrase) => {

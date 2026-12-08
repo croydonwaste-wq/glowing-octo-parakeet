@@ -77,6 +77,7 @@ export class FakeMailServer {
   boxes: Record<string, Mailbox> = {
     INBOX: { uidValidity: 1700, uidNext: 1, messages: [] },
     "INBOX.Sent": { uidValidity: 1800, uidNext: 1, messages: [] },
+    "INBOX.do7": { uidValidity: 1900, uidNext: 1, messages: [] },
   };
   imapLog: string[] = [];
   smtpLog: string[] = [];
@@ -168,7 +169,7 @@ export class FakeMailServer {
           return;
         }
         if (upper.startsWith("LIST ")) {
-          pipe.push(`* LIST (\\HasNoChildren) "." INBOX\r\n* LIST (\\HasNoChildren \\Sent) "." "INBOX.Sent"\r\n* LIST (\\HasNoChildren \\Trash) "." INBOX.Trash\r\n${tag} OK List completed\r\n`);
+          pipe.push(`* LIST (\\HasNoChildren) "." INBOX\r\n* LIST (\\HasNoChildren \\Sent) "." "INBOX.Sent"\r\n* LIST (\\HasNoChildren \\Trash) "." INBOX.Trash\r\n* LIST (\\HasNoChildren) "." INBOX.do7\r\n${tag} OK List completed\r\n`);
           return;
         }
         if (upper.startsWith("APPEND ")) {

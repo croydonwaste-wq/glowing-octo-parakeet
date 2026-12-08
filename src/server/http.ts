@@ -157,6 +157,8 @@ export async function handleApi(req: Request, d: HttpDeps): Promise<Response> {
       case "resend_unconfirmed": return json(await actions.send(body.draftId, userId, body.idempotencyKey, true));
       case "connect_imap": return await connectImap(d, userId, body);
       case "enable_imap_send": return await enableImapSend(d, userId, body);
+      case "imap_folders": return await imapFolders(d, userId, body, false);
+      case "set_imap_folders": return await imapFolders(d, userId, body, true);
       default: return json({ error: `Unknown action ${body.action}` }, 400);
     }
   } catch (e) {
@@ -195,6 +197,7 @@ export function validateServer(input: Record<string, unknown> | undefined, base:
     smtpPort: Number(v.smtpPort),
     username: String(v.username ?? "").trim(),
     ...(v.sentFolder ? { sentFolder: String(v.sentFolder).trim().slice(0, 200) } : {}),
+    ...(Array.isArray(v.watchFolders) && v.watchFolders.length ? { watchFolders: (v.watchFolders as unknown[]).map(String).slice(0, 20) } : {}),
   };
   for (const h of [s.imapHost, s.smtpHost]) if (!HOST.test(h) || /^[\d.]+$/.test(h) || h.endsWith(".local") || h.endsWith(".internal")) return `"${h}" is not a valid mail server name`;
   if (s.imapPort !== 993) return "IMAP must use port 993 (SSL/TLS)";
@@ -255,4 +258,33 @@ async function enableImapSend(d: HttpDeps, userId: Id, body: Record<string, any>
   const now = (d.now?.() ?? new Date()).toISOString();
   await d.repo.audit({ at: now, actor: userId, businessId: account.businessId, entity: "account", entityId: account.id, action: "send_permission_granted", detail: { provider: "imap", host: account.server.smtpHost } });
   return json({ ok: true, message: "Send permission granted. The SMTP login was checked; nothing was sent. Live sending still needs your separate authorisation." });
+}
+
+const NEVER_WATCH = /^(inbox[./])?(sent|sent items|sent messages|drafts?|trash|deleted items|junk|spam|junk e-?mail|archive)$/i;
+
+/** List the mailbox's folders, or save which ones to watch besides INBOX (owner only). */
+// deno-lint-ignore no-explicit-any
+async function imapFolders(d: HttpDeps, userId: Id, body: Record<string, any>, save: boolean): Promise<Response> {
+  const account = await d.repo.getAccount(body.accountId);
+  if (!account || !(await canAct(d.repo, userId, account.businessId, "owner"))) return json({ error: "Only the business owner can change which folders are checked" }, 403);
+  if (account.provider !== "imap" || !account.server) return json({ error: "This inbox is not an IMAP/SMTP mailbox" }, 400);
+  if (!account.authorised) return json({ error: "Connect the inbox first" }, 409);
+  const provider = d.providerFor(account) as unknown as { listFolders?: (a: typeof account) => Promise<string[]> };
+  if (!provider.listFolders) return json({ error: "Folder listing is not available" }, 503);
+  let all: string[];
+  try {
+    all = await provider.listFolders(account);
+  } catch (e) {
+    return json({ error: connectionError(e) }, 400);
+  }
+  const selectable = all.filter((f) => f.toUpperCase() !== "INBOX" && !NEVER_WATCH.test(f));
+  if (!save) return json({ folders: selectable, watching: account.server.watchFolders ?? [] });
+  const wanted = Array.isArray(body.folders) ? [...new Set((body.folders as unknown[]).map(String))] : [];
+  const unknown = wanted.filter((f) => !selectable.includes(f));
+  if (unknown.length) return json({ error: `Not a folder that can be watched: ${unknown.join(", ")}` }, 400);
+  if (wanted.length > 20) return json({ error: "At most 20 extra folders" }, 400);
+  await d.repo.updateAccount(account.id, { server: { ...account.server, watchFolders: wanted } });
+  const now = (d.now?.() ?? new Date()).toISOString();
+  await d.repo.audit({ at: now, actor: userId, businessId: account.businessId, entity: "account", entityId: account.id, action: "watch_folders_changed", detail: { folders: wanted } });
+  return json({ ok: true, message: wanted.length ? `Now checking Inbox and ${wanted.join(", ")}. Only mail arriving in them from now on is processed.` : "Now checking the Inbox only." });
 }

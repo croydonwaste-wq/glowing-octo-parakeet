@@ -181,6 +181,40 @@ function parseCursor(c?: string): { v: string; uid: number } | null {
   return m ? { v: m[1], uid: Number(m[2]) } : null;
 }
 
+/** Folders to watch. INBOX is always included. */
+export function watchedFolders(s?: MailServerSettings): string[] {
+  return ["INBOX", ...(s?.watchFolders ?? []).filter((f) => f && f.toUpperCase() !== "INBOX")];
+}
+
+/**
+ * Per-folder cursors. A single "uidvalidity:uid" (the original format) is the INBOX cursor; with more
+ * folders the cursor is JSON: {"INBOX":"1700:5","INBOX.do7":"1801:12"}.
+ */
+export function parseCursors(c?: string): Record<string, string> {
+  if (!c) return {};
+  if (c.startsWith("{")) {
+    try {
+      return JSON.parse(c) as Record<string, string>;
+    } catch {
+      return {};
+    }
+  }
+  return { INBOX: c };
+}
+function formatCursors(m: Record<string, string>): string {
+  const keys = Object.keys(m);
+  return keys.length === 1 && keys[0] === "INBOX" ? m.INBOX : JSON.stringify(m);
+}
+
+/** Message ids: "v:uid" for INBOX (original format), "<folder>/v:uid" for other folders. */
+export function parseMessageId(id: string): { folder: string; v: string; uid: number } | null {
+  const slash = id.lastIndexOf("/");
+  const folder = slash >= 0 ? decodeURIComponent(id.slice(0, slash)) : "INBOX";
+  const c = parseCursor(slash >= 0 ? id.slice(slash + 1) : id);
+  return c ? { folder, ...c } : null;
+}
+const messageId = (folder: string, v: string, uid: number) => (folder === "INBOX" ? `${v}:${uid}` : `${encodeURIComponent(folder)}/${v}:${uid}`);
+
 export interface ImapOptions {
   timeoutMs?: number;
   /** Larger messages are not downloaded; the owner is told to read them in the mailbox. */
@@ -223,24 +257,46 @@ export class ImapSmtpProvider implements MailProvider {
     });
   }
 
+  /** All folders on the server, for the owner to choose which to watch. */
+  async listFolders(account: EmailAccount): Promise<string[]> {
+    return this.withSession(account, "read", async (s) => (await s.list()).filter((b) => !b.flags.some((f) => /^\\noselect$/i.test(f))).map((b) => b.name));
+  }
+
   async listNew(account: EmailAccount) {
     return this.withSession(account, "read", async (s) => {
-      const box = await s.examine("INBOX");
-      const cur = parseCursor(account.cursor);
-      if (!cur || cur.v !== box.uidValidity) {
-        // First poll, or the server renumbered the mailbox: start from now, never import old mail.
-        const last = box.uidNext ? box.uidNext - 1 : (await s.search("ALL")).at(-1) ?? 0;
-        return { messageIds: [] as string[], cursor: `${box.uidValidity}:${last}` };
+      const cursors = parseCursors(account.cursor);
+      const next: Record<string, string> = {};
+      const messageIds: string[] = [];
+      let budget = this.opts.maxBatch ?? 25;
+      for (const folder of watchedFolders(account.server)) {
+        let box;
+        try {
+          box = await s.examine(folder);
+        } catch (e) {
+          // A watched folder that was renamed or deleted must not stop the inbox being read.
+          if (e instanceof ProviderError && e.kind === "rejected" && folder !== "INBOX") continue;
+          throw e;
+        }
+        const cur = parseCursor(cursors[folder]);
+        if (!cur || cur.v !== box.uidValidity) {
+          // First poll of this folder, or the server renumbered it: start from now, never import old mail.
+          const last = box.uidNext ? box.uidNext - 1 : (await s.search("ALL")).at(-1) ?? 0;
+          next[folder] = `${box.uidValidity}:${last}`;
+          continue;
+        }
+        const uids = budget > 0 ? (await s.search(`UID ${cur.uid + 1}:*`)).filter((u) => u > cur.uid).slice(0, budget) : [];
+        budget -= uids.length;
+        messageIds.push(...uids.map((u) => messageId(folder, box.uidValidity, u)));
+        next[folder] = `${box.uidValidity}:${uids.at(-1) ?? cur.uid}`;
       }
-      const uids = (await s.search(`UID ${cur.uid + 1}:*`)).filter((u) => u > cur.uid).slice(0, this.opts.maxBatch ?? 25);
-      return { messageIds: uids.map((u) => `${box.uidValidity}:${u}`), cursor: `${box.uidValidity}:${uids.at(-1) ?? cur.uid}` };
+      return { messageIds, cursor: formatCursors(next) };
     });
   }
 
   private async fetchRaw(s: ImapSession, providerMessageId: string) {
-    const id = parseCursor(providerMessageId);
+    const id = parseMessageId(providerMessageId);
     if (!id) throw new ProviderError("not_found", "Bad IMAP message id");
-    const box = await s.examine("INBOX");
+    const box = await s.examine(id.folder);
     if (box.uidValidity !== id.v) throw new ProviderError("not_found", "Mailbox was renumbered; message no longer addressable");
     const meta = await s.fetch(id.uid, "UID RFC822.SIZE INTERNALDATE");
     if (!meta) throw new ProviderError("not_found", "Message not found");
@@ -279,7 +335,7 @@ export class ImapSmtpProvider implements MailProvider {
         receivedAt: parseInternalDate(internal) ?? parseInternalDate(h["date"]) ?? new Date().toISOString(),
         headers: h,
         attachments,
-        labels: ["INBOX"],
+        labels: [parseMessageId(providerMessageId)?.folder ?? "INBOX"],
       };
     });
   }
