@@ -396,3 +396,40 @@ describe("notifications", () => {
     expect(bodies).toHaveLength(2);
   });
 });
+
+describe("website leads for another business arriving in a shared mailbox", () => {
+  const formBody = (url: string) => `New quote request\r\n\r\nName: Sam Customer\r\nPostcode: BN1 1AA\r\nWhat needs clearing: half a van of rubbish\r\n\r\nEnquiry context:\r\nPage URL: ${url}\r\nLead source: Organic search\r\n`;
+
+  it("never drafts another business's lead in the receiving business's name", async () => {
+    const ctx = setup();
+    ctx.state.businesses[1] = { ...ctx.state.businesses[1], identityMarkers: ["brightonwasteclearance.co.uk"] };
+    const r = await ingestAndProcess(ctx, msg({ subject: "New Quote Request from Sam Customer", bodyText: formBody("https://www.brightonwasteclearance.co.uk/rubbish-removal-brighton") }));
+    expect(r.process).toMatchObject({ status: "owner_input_required" });
+    expect(r.process!.reason).toMatch(/Website lead for Brighton Waste Clearance/);
+    expect(r.draft).toBeNull();
+    expect(r.email!.riskFlags).toContain("other_business_lead");
+  });
+
+  it("drafts normally when the lead came from the receiving business's own website, or an unknown site", async () => {
+    const ctx = setup();
+    ctx.state.businesses[0] = { ...ctx.state.businesses[0], identityMarkers: ["guildfordrubbishremoval.co.uk"] };
+    const own = await ingestAndProcess(ctx, msg({ bodyText: formBody("https://guildfordrubbishremoval.co.uk/quote") }));
+    expect(own.draft).not.toBeNull();
+    const unknown = await ingestAndProcess(ctx, msg({ bodyText: formBody("https://www.some-directory.example/listing") }));
+    expect(unknown.draft).not.toBeNull();
+  });
+
+  it("refuses to approve a draft written before the lead was recognised as another business's", async () => {
+    const ctx = setup();
+    const r = await ingestAndProcess(ctx, msg({ bodyText: formBody("https://guildfordrubbishremoval.co.uk/quote") }));
+    expect(r.draft).not.toBeNull();
+    await ctx.repo.updateEmail(r.email!.id, { riskFlags: [...r.email!.riskFlags, "other_business_lead"] });
+    await expect(ctx.actions.approve(r.draft!.id, "owner", r.version!.id, r.version!.contentHash)).rejects.toThrow(/another business's website/);
+  });
+
+  it("only trusts the form's Page URL line, not a link a customer pastes", async () => {
+    const { leadWebsiteDomain } = await import("../src/core/lead-source.ts");
+    expect(leadWebsiteDomain("see https://www.brightonwasteclearance.co.uk for prices")).toBeNull();
+    expect(leadWebsiteDomain("Page URL: https://www.GuildfordRubbishRemoval.co.uk/a?b=1")).toBe("guildfordrubbishremoval.co.uk");
+  });
+});

@@ -88,6 +88,7 @@ export class OwnerActions {
     if (current.id !== seenVersionId) throw new ActionError("A newer version exists — please review it");
     if ((await hashFinalEmail(current.final)) !== seenHash || current.contentHash !== seenHash) throw new ActionError("Email changed since you opened it — please review again");
     if (current.blocks.length) throw new ActionError(`Resolve before approving: ${current.blocks.join("; ")}`);
+    if (email.riskFlags.includes("other_business_lead")) throw new ActionError("This enquiry came from another business's website. It can't be answered from this mailbox as this business.");
     if (!current.final.to.length) throw new ActionError("No recipient");
     const settings = await this.repo.getSettings();
     const inbound = await this.repo.inboundInThread(email.accountId, email.providerThreadId);

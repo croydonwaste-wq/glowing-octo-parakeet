@@ -3,6 +3,7 @@ import type { ParsedMessage, MailReader } from "../providers/types.ts";
 import type { Llm, CustomerFacingQuote, HistoryItem, ToneInstruction, PricingVocabulary } from "../ai/llm.ts";
 import type { Analysis } from "../ai/schemas.ts";
 import type { Repository } from "./repository.ts";
+import { leadBelongsTo } from "../core/lead-source.ts";
 import { loopGuard } from "../core/loop-guard.ts";
 import { assessSafety, maxPriority } from "../core/safety.ts";
 import { detectInjection, redactSensitive, stripQuotedReply } from "../core/untrusted.ts";
@@ -184,6 +185,15 @@ export class Pipeline {
       this.repo.listPricingRules(business.id),
       this.repo.listBusinesses(),
     ]);
+    // A website lead for another of our businesses is never answered in this business's name.
+    const lead = leadBelongsTo(email.bodyText, business, allBusinesses);
+    if (lead) {
+      const note = `Website lead for ${lead.business.name} (${lead.domain}), received in ${business.name}'s mailbox. Not answered as ${business.name}.`;
+      await this.repo.updateEmail(email.id, { riskFlags: [...new Set([...email.riskFlags, "other_business_lead"])] });
+      await this.repo.transition(email.id, "owner_input_required", "system", note);
+      await this.repo.addNotification({ id: newId("ntf"), at: this.now().toISOString(), businessId: business.id, emailId: email.id, level: "digest", title: `Lead for ${lead.business.name}`, safeText: `A website enquiry for ${lead.business.name} arrived in another business's mailbox. Open the dashboard to deal with it.`, channel: "dashboard" });
+      return { status: "owner_input_required", reason: note };
+    }
     const vocabulary = pricingVocabulary(rules);
     const clean = redactSensitive(stripQuotedReply(email.bodyText));
     const injection = detectInjection(`${email.subject}\n${email.bodyText}`);

@@ -1,6 +1,6 @@
 # Testing report
 
-Run date: 7 December 2026. Command: `npm test` (Vitest 5). **Result: 123 of 123 tests passed** across 6 files (updated 8 December 2026 after loading Croydon Waste's details and adding IMAP/SMTP support).
+Run date: 7 December 2026. Command: `npm test` (Vitest 5). **Result: 127 of 127 tests passed** across 6 files (updated 8 December 2026 after adding IMAP/SMTP support, watched folders and website-lead routing).
 
 | File | Tests | What it covers |
 |---|---|---|

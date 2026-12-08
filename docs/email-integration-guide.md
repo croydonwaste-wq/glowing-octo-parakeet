@@ -117,6 +117,16 @@ If that page is not available, use cPanel → **Domains → Zone Editor** → `c
 
 A domain must have **only one** SPF record. If you later send from another service on the main domain (not `send.`), add its `include:` to this same record rather than creating a second one.
 
+## Website leads for another business
+
+Several websites send their quote forms to one mailbox (for example, Guildford Rubbish Removal leads arrive in Croydon Waste's do7 folder). Each form notification carries a `Page URL:` line. When that page belongs to a different business in the system (matched against each business's identity markers, i.e. its website domains), the system:
+
+- does **not** draft a reply in the receiving business's name;
+- flags the email `other_business_lead`, sets it to "needs your input" and adds a dashboard notification "Lead for <business>";
+- refuses approval of any reply to a flagged email from that mailbox, including drafts written before the rule existed.
+
+Only the form's own `Page URL:` line is trusted; a link a customer pastes into their message is ignored. Replying as the website's business needs that business to be active with its own connected inbox that is allowed to send. Until then, deal with these leads by hand.
+
 ## How monitoring works
 
 - **Push.** Gmail `users.watch` posts to Pub/Sub, which posts to `gmail-push`. Microsoft Graph subscriptions post to `graph-notify`, and each notification's `clientState` is an HMAC tied to the account. Renewal is automatic when less than 24 hours remain: Gmail watches last about 7 days, Graph mail subscriptions about 3 days.
