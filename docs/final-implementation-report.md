@@ -121,11 +121,11 @@ Follow [deployment-guide.md](deployment-guide.md) in order. It covers the databa
 |---|---|
 | Supabase project `kllgschedhqfmjtgjwcw` (Ireland) | Database migrated; Vault store/read checked with a rolled-back test value |
 | Edge Functions `api`, `scheduler`, `gmail-push`, `graph-notify`, `oauth-callback` | Deployed, active |
-| Scheduler (every 5 minutes) | Running; a manual call returned 200. A call with a wrong secret is refused (403) |
+| Scheduler (every 5 minutes) | Running; the first 28 scheduled runs all returned 200. A call with a wrong secret is refused (403) |
 | Secrets | Anthropic key (added by the owner) and generated internal secrets set; values never displayed |
 | Auth | Public sign-ups off, 12-character minimum password, two-factor available |
-| Dashboard | Built for this project; **not yet hosted** |
-| Owner user | **Not yet created** |
+| Dashboard | Hosted on Netlify (`thriving-marigold-76ee0c.netlify.app`); set as the Auth site URL, allowed redirect and API origin. From outside it returned Netlify's login page (401), so check the site is claimed and its visitor access is as intended |
+| Owner user | Created by the owner; given the group-owner role |
 | Croydon Waste | Inactive, prices unapproved, inbox disconnected, sending mode **sandbox** |
 
 ## Current blockers
