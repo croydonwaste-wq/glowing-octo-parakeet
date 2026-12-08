@@ -9,6 +9,7 @@ import { OfflineLlm } from "../ai/offline.ts";
 import type { Approval, DraftVersion, FinalEmail, Id, MailServerSettings, Pence } from "../core/types.ts";
 import type { ToneInstruction } from "../ai/llm.ts";
 import { demoState, sampleEmails } from "./demo.ts";
+import { createDemoWa, createSupabaseWa, type WaPort } from "./wa-data.ts";
 
 /** What the UI can ask for. Same shape whether actions run locally (demo) or via the Edge Function API. */
 export interface ActionsPort {
@@ -38,6 +39,8 @@ export interface DataSource {
   userId: Id;
   repo: Repository;
   actions: ActionsPort;
+  /** WhatsApp channel (reads under RLS; actions through the wa-api Edge Function). */
+  wa: WaPort;
   simulateIncoming?(kind: string): Promise<void>;
   /** Demo only: load the sample inbox the first time. */
   seed?(): Promise<void>;
@@ -65,6 +68,7 @@ export function createDemoSource(): DataSource {
     mode: "demo",
     userId,
     repo,
+    wa: createDemoWa(repo, userId),
     actions: {
       edit: (d, c) => owner.edit(d, userId, c),
       approve: (d, v, h) => owner.approve(d, userId, v, h),
@@ -90,6 +94,7 @@ export function createDemoSource(): DataSource {
     },
     reset() {
       localStorage.removeItem(DEMO_KEY);
+      localStorage.removeItem("mailroom-demo-wa-v1");
       location.reload();
     },
   };
@@ -116,6 +121,7 @@ export function createSupabaseSource(db: SupabaseClient, userId: Id): DataSource
     userId,
     // Reads and owner config edits go straight to Postgres under RLS; workflow actions go through the API.
     repo: new SupabaseRepository(db),
+    wa: createSupabaseWa(db),
     actions: {
       edit: (draftId, changes) => call({ action: "edit", draftId, changes }),
       approve: (draftId, versionId, contentHash) => call({ action: "approve", draftId, versionId, contentHash }),

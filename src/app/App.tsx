@@ -6,6 +6,7 @@ import { Inbox, Overview } from "./pages/inbox.tsx";
 import { EmailPage } from "./pages/email.tsx";
 import { BusinessesPage } from "./pages/businesses.tsx";
 import { AnalyticsPage, AuditPage, FollowUpsPage, SettingsPage } from "./pages/misc.tsx";
+import { WaConversationPage, WaInbox, WaSettingsPage } from "./pages/whatsapp.tsx";
 
 function useHash() {
   const [hash, setHash] = useState(location.hash || "#/");
@@ -20,6 +21,7 @@ function useHash() {
 const NAV = [
   { href: "#/", label: "Overview", match: (h: string) => h === "#/" || h === "" },
   { href: "#/inbox", label: "Inbox", match: (h: string) => h.startsWith("#/inbox") || h.startsWith("#/email") },
+  { href: "#/whatsapp", label: "WhatsApp", match: (h: string) => h.startsWith("#/whatsapp") },
   { href: "#/businesses", label: "Businesses", match: (h: string) => h.startsWith("#/businesses") },
   { href: "#/follow-ups", label: "Follow-ups", match: (h: string) => h.startsWith("#/follow-ups") },
   { href: "#/analytics", label: "Analytics", match: (h: string) => h.startsWith("#/analytics") },
@@ -34,6 +36,7 @@ function Route({ hash }: { hash: string }) {
     case "": case undefined: return <Overview />;
     case "inbox": return <Inbox />;
     case "email": return <EmailPage id={b} />;
+    case "whatsapp": return b === "settings" ? <WaSettingsPage /> : b === "c" ? <WaConversationPage id={path.split("/")[3]} /> : <WaInbox />;
     case "businesses": return <BusinessesPage id={b} />;
     case "follow-ups": return <FollowUpsPage />;
     case "analytics": return <AnalyticsPage />;
@@ -45,7 +48,7 @@ function Route({ hash }: { hash: string }) {
 
 function Shell({ source }: { source: DataSource }) {
   const hash = useHash();
-  const { data } = useLoad(async (s) => ({ settings: await s.repo.getSettings(), pending: (await s.repo.listEmails({ states: ["awaiting_approval", "owner_input_required", "sending_failed"] })).length }));
+  const { data } = useLoad(async (s) => ({ settings: await s.repo.getSettings(), pending: (await s.repo.listEmails({ states: ["awaiting_approval", "owner_input_required", "sending_failed"] })).length, waPending: (await s.wa.repo.listTurns({ states: ["awaiting_approval", "failed", "human_takeover"] })).length }));
   const live = data?.settings.sendingMode === "live";
   return (
     <div className="min-h-dvh bg-slate-50 text-slate-900">
@@ -60,6 +63,7 @@ function Shell({ source }: { source: DataSource }) {
           {NAV.map((n) => (
             <a key={n.href} href={n.href} aria-current={n.match(hash) ? "page" : undefined} className={`shrink-0 rounded-lg px-3 py-1.5 text-sm ${n.match(hash) ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}>
               {n.label}{n.label === "Inbox" && data?.pending ? <span className="ml-1 rounded-full bg-blue-600 px-1.5 text-xs text-white">{data.pending}</span> : null}
+              {n.label === "WhatsApp" && data?.waPending ? <span className="ml-1 rounded-full bg-emerald-600 px-1.5 text-xs text-white">{data.waPending}</span> : null}
             </a>
           ))}
         </nav>
