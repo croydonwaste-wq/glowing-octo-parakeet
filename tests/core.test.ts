@@ -255,9 +255,10 @@ describe("owner-supplied details (Croydon Waste)", async () => {
   const { readFileSync } = await import("node:fs");
   const { join } = await import("node:path");
   const sql = readFileSync(join(import.meta.dirname, "..", "supabase", "migrations", "20261208000001_croydon_waste_profile.sql"), "utf8");
+  const latest = readFileSync(join(import.meta.dirname, "..", "supabase", "migrations", "20261208000007_company_details.sql"), "utf8");
 
   it("migration carries exactly the profile and proposed rules in src/core/owner-supplied.ts", () => {
-    const json = sql.match(/set profile = '(.*)'::jsonb where slug = 'croydon-waste'/)![1].replace(/''/g, "'");
+    const json = latest.match(/set profile = '(.*)'::jsonb, version = version \+ 1, updated_at = now\(\) where slug = 'croydon-waste'/)![1].replace(/''/g, "'");
     expect(JSON.parse(json)).toEqual(CROYDON_WASTE_PROFILE);
     for (const r of croydonWasteProposedRules("x")) expect(sql).toContain(r.id);
     expect(sql).not.toMatch(/\bactive\s*=\s*true\b/);
@@ -265,7 +266,7 @@ describe("owner-supplied details (Croydon Waste)", async () => {
 
   it("invents nothing the owner did not supply, and proposes website prices unapproved", () => {
     expect(CROYDON_WASTE_PROFILE.licences.join()).toContain("CBDU677230");
-    expect(CROYDON_WASTE_PROFILE.signature).toContain("Registered office: 566 Streatham High Road");
+    expect(CROYDON_WASTE_PROFILE.signature).toContain("Registered office: c/o SJT Accounting Solutions Ltd, Abbey House, 25 Clarendon Road, Redhill, RH1 1QZ");
     expect(croydonWasteProposedRules("x").every((r) => !r.approved)).toBe(true);
   });
 
@@ -281,19 +282,19 @@ describe("owner-supplied details (Croydon Waste)", async () => {
     expect(q.totalPence).toBe(26400);
   });
 
-  it("lets a draft state the owner's £49 cancellation fee, but still blocks other unexplained amounts", () => {
+  it("lets a draft state the owner's £50 cancellation fee, but still blocks other unexplained amounts", () => {
     const all = applyOwnerSupplied(seedBusinesses());
     const croydon = all.find((b) => b.slug === "croydon-waste")!;
     const base = { business: croydon, allBusinesses: all, availabilityVerified: false, signature: "", authoredByAi: true };
     const allowed = new Set(profileAmounts(croydon));
-    expect(checkDraft({ ...base, body: "Cancellations within 24 hours incur a £49 fee.", allowedAmounts: allowed }).blocks).toEqual([]);
+    expect(checkDraft({ ...base, body: "Cancellations within 24 hours incur a £50 fee.", allowedAmounts: allowed }).blocks).toEqual([]);
     expect(checkDraft({ ...base, body: "That will be £99.", allowedAmounts: allowed }).blocks).toHaveLength(1);
   });
 
   it("allows the registered company name in Croydon Waste emails even though it matches another trading name", () => {
     const all = applyOwnerSupplied(seedBusinesses());
     const croydon = all.find((b) => b.slug === "croydon-waste")!;
-    expect(crossBusinessLeaks("London Rubbish Clearances LTD, company number 16430434", croydon, all)).toEqual([]);
+    expect(crossBusinessLeaks("London Rubbish Clearance Ltd, company number 16430434", croydon, all)).toEqual([]);
     expect(crossBusinessLeaks("See londonrubbishclearances.co.uk", croydon, all)).toHaveLength(1);
     // …and another business still may not quote Croydon Waste's details.
     const guildford = all.find((b) => b.slug === "guildford-rubbish-removal")!;

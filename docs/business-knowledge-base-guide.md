@@ -36,8 +36,8 @@ Loaded from `src/core/owner-supplied.ts` and migration `20261208000001_croydon_w
 
 | Field | Value |
 |---|---|
-| Legal entity | London Rubbish Clearances LTD, registered in England and Wales, company number 16430434 |
-| Registered office | 566 Streatham High Road, London SW16 3QQ |
+| Legal entity | London Rubbish Clearance Ltd, registered in England and Wales, company number 16430434. Croydon Waste, Guildford Rubbish Removal and London Rubbish Clearances are its trading names |
+| Registered office | c/o SJT Accounting Solutions Ltd, Abbey House, 25 Clarendon Road, Redhill, RH1 1QZ |
 | VAT | Registered, 20%, VAT number 531 5366 05 (format checksum valid). Prices have VAT added on top. |
 | Phone / WhatsApp | 0203 488 4529 / 07760 212996 |
 | Website | www.croydonwaste.co.uk |
@@ -46,7 +46,7 @@ Loaded from `src/core/owner-supplied.ts` and migration `20261208000001_croydon_w
 | Services | Rubbish removal, house clearance, garden waste, office clearance, builders' waste, Christmas tree collection, and other non-hazardous clearance within that scope |
 | Not offered | Asbestos, hazardous waste, sharps |
 | Payment | Due on receipt of invoice |
-| Cancellation | 24 hours' notice; later cancellations incur a £49 fee |
+| Cancellation | 24 hours' notice; later cancellations incur a £50 fee |
 | Waste carrier | Environment Agency upper-tier carrier, broker and dealer CBDU677230 (checked on the public register 8 Dec 2026: company 16430434, expires 4 Nov 2029) |
 | Insurance | Public liability cover held; mentioned only if the customer asks |
 | Signature | Phone, WhatsApp and website, plus the company disclosure line (trading name, registration, registered office, VAT number) |
