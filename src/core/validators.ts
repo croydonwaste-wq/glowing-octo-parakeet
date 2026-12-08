@@ -46,7 +46,7 @@ export function moneyMentions(text: string): Pence[] {
 }
 
 const DATE_COMMITMENT =
-  /\b(we('| a)?ll (be|come|arrive|attend|collect|see you)|(booked|confirmed|scheduled) (you )?(in )?for|see you (on|at|tomorrow)|(our|the) (driver|engineer|team|electrician|plumber) will (be|arrive|attend))\b/i;
+  /\b(we('| a)?ll (be|come(?! back)|arrive|attend|collect|see you)|(booked|confirmed|scheduled) (you )?(in )?for|see you (on|at|tomorrow)|(our|the) (driver|engineer|team|electrician|plumber) will (be|arrive|attend))\b/i;
 
 export interface DraftCheckInput {
   body: string;

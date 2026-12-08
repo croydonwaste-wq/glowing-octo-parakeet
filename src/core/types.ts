@@ -125,6 +125,8 @@ export interface BusinessProfile {
   writingStyle?: string;
   signature: string;
   escalationRules?: string;
+  /** Verified Google review link for this business (owner-entered). Used only in review requests. */
+  reviewLink?: string;
 }
 
 export interface Business {

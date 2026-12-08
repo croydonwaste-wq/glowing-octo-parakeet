@@ -23,3 +23,13 @@ verify_jwt = false
 [functions.api]
 import_map = "./functions/deno.json"
 verify_jwt = true
+
+# WhatsApp (Meta Cloud API). The webhook authenticates every delivery by its X-Hub-Signature-256
+# HMAC (app secret), because Meta cannot present a Supabase JWT. The owner API requires sign-in.
+[functions.whatsapp-webhook]
+import_map = "./functions/deno.json"
+verify_jwt = false
+
+[functions.wa-api]
+import_map = "./functions/deno.json"
+verify_jwt = true

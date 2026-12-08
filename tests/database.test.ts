@@ -3,6 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { TRANSITIONS } from "../src/core/state-machine.ts";
+import { WA_TRANSITIONS } from "../src/core/wa/state-machine.ts";
 
 /**
  * Runs the real Supabase migrations in an embedded Postgres (PGlite) with a minimal stand-in for
@@ -212,5 +213,105 @@ describe("database guarantees (real migrations on embedded Postgres)", () => {
     await expect(as(OWNER, () => db.query(`select authorise_live_sending('yes')`))).rejects.toThrow(/confirmation phrase/);
     await as(OWNER, () => db.query(`select authorise_live_sending('I authorise live email sending')`));
     expect((await one<{ m: string; by: string }>(`select sending_mode as m, live_sending_authorised_by as by from app_settings`)).by).toBe(OWNER);
+  });
+});
+
+describe("WhatsApp database guarantees", () => {
+  const CUST = "447700900555";
+  const w: Record<string, string> = {};
+  const final = () => ({ numberId: w.numG, from: "447700900111", to: CUST, kind: "text", body: "Hi", attachments: [], quotationTotalPence: null, bookingCommitments: [], actions: ["greeting"] });
+
+  beforeAll(async () => {
+    w.numG = (await one<{ id: string }>(`insert into wa_numbers (business_id, phone_number_id, waba_id, display_phone, authorised, send_enabled, status, data) values ($1,'111','w1','447700900111',true,true,'connected','{}') returning id`, [ids.g])).id;
+    w.numB = (await one<{ id: string }>(`insert into wa_numbers (business_id, phone_number_id, waba_id, display_phone, authorised, status, data) values ($1,'222','w2','447700900222',true,'connected','{}') returning id`, [ids.b])).id;
+    w.contactG = (await one<{ id: string }>(`insert into wa_contacts (business_id, wa_id, data) values ($1,$2,'{}') returning id`, [ids.g, CUST])).id;
+    w.contactB = (await one<{ id: string }>(`insert into wa_contacts (business_id, wa_id, data) values ($1,$2,'{}') returning id`, [ids.b, CUST])).id;
+    w.conv = (await one<{ id: string }>(`insert into wa_conversations (business_id, number_id, contact_id, data) values ($1,$2,$3,'{}') returning id`, [ids.g, w.numG, w.contactG])).id;
+    w.convB = (await one<{ id: string }>(`insert into wa_conversations (business_id, number_id, contact_id, data) values ($1,$2,$3,'{}') returning id`, [ids.b, w.numB, w.contactB])).id;
+    await db.query(`insert into wa_messages (business_id, conversation_id, number_id, direction, author, wamid, at, data) values ($1,$2,$3,'inbound','customer','wamid.B1',now(),'{"text":"brighton secret"}')`, [ids.b, w.convB, w.numB]);
+  });
+
+  async function waDraft(blocks: string[] = []) {
+    const turn = (await one<{ id: string }>(`insert into wa_turns (business_id, conversation_id, kind, state, ready_at, last_message_at, data) values ($1,$2,'reply','received',now(),now(),'{}') returning id`, [ids.g, w.conv])).id;
+    for (const s of ["queued", "analysing", "classified", "response_generated", "compliance_checked", "awaiting_approval"]) await db.query(`update wa_turns set state=$1 where id=$2`, [s, turn]);
+    const d = crypto.randomUUID(), v = crypto.randomUUID();
+    await db.query(`select wa_save_draft($1::jsonb, $2::jsonb)`, [
+      JSON.stringify({ id: d, turnId: turn, conversationId: w.conv, businessId: ids.g, currentVersionId: v }),
+      JSON.stringify({ id: v, draftId: d, version: 1, author: "ai", final: final(), contentHash: HASH, blocks, warnings: [], createdAt: new Date().toISOString() }),
+    ]);
+    return { turn, draftId: d, versionId: v };
+  }
+  const approve = (versionId: string, by: string, hash = HASH) => db.query(`insert into wa_approvals (draft_version_id, content_hash, approved_by, expires_at, conversation_fingerprint, data) values ($1,$2,$3, now() + interval '1 hour','fp','{}') returning id`, [versionId, hash, by]);
+
+  it("turn transition table matches the TypeScript state machine exactly", async () => {
+    const rows = (await db.query<{ from_state: string; to_state: string }>(`select from_state, to_state from wa_turn_transitions`)).rows.map((r) => `${r.from_state}>${r.to_state}`).sort();
+    const ts = Object.entries(WA_TRANSITIONS).flatMap(([f, tos]) => (tos as string[]).map((t) => `${f}>${t}`)).sort();
+    expect(rows).toEqual(ts);
+  });
+
+  it("refuses illegal turn transitions", async () => {
+    const t = (await one<{ id: string }>(`insert into wa_turns (business_id, conversation_id, kind, state, ready_at, last_message_at, data) values ($1,$2,'reply','received',now(),now(),'{}') returning id`, [ids.g, w.conv])).id;
+    await expect(db.query(`update wa_turns set state='sending' where id=$1`, [t])).rejects.toThrow(/illegal turn state transition/);
+  });
+
+  it("stores each WhatsApp message id once per number", async () => {
+    await expect(db.query(`insert into wa_messages (business_id, conversation_id, number_id, direction, author, wamid, at, data) values ($1,$2,$3,'inbound','customer','wamid.B1',now(),'{}')`, [ids.b, w.convB, w.numB])).rejects.toThrow(/duplicate|unique/);
+  });
+
+  it("never files a conversation or message under another business", async () => {
+    await expect(db.query(`insert into wa_conversations (business_id, number_id, contact_id, data) values ($1,$2,$3,'{}')`, [ids.g, w.numB, w.contactG])).rejects.toThrow(/another business/);
+    await expect(db.query(`insert into wa_messages (business_id, conversation_id, number_id, direction, author, wamid, at, data) values ($1,$2,$3,'inbound','customer','wamid.X',now(),'{}')`, [ids.g, w.convB, w.numB])).rejects.toThrow(/does not match/);
+  });
+
+  it("versions are immutable and must go to the conversation's own customer from its own number", async () => {
+    const { versionId, draftId } = await waDraft();
+    await expect(db.query(`update wa_draft_versions set final = '{}'::jsonb where id=$1`, [versionId])).rejects.toThrow(/immutable/);
+    await expect(db.query(`insert into wa_draft_versions (draft_id, version, author, final, content_hash) values ($1, 2, 'ai', $2, $3)`, [draftId, JSON.stringify({ ...final(), to: "447700900999" }), HASH])).rejects.toThrow(/recipient/);
+  });
+
+  it("approvals: right hash, no blocks, an approver for that business; automation only when the owner allowed it", async () => {
+    const { versionId } = await waDraft();
+    await expect(approve(versionId, OWNER, "b".repeat(64))).rejects.toThrow(/hash does not match/);
+    await expect(approve(versionId, B_VIEWER)).rejects.toThrow(/lacks permission/);
+    await expect(approve(versionId, "automation")).rejects.toThrow(/not authorised/);
+    await expect(db.query(`insert into wa_automation_settings (business_id, mode, data) values ($1, 2, '{}')`, [ids.g])).rejects.toThrow(/wa_auto_mode_requires_owner/);
+    await db.query(`insert into wa_automation_settings (business_id, mode, mode_authorised_by, mode_authorised_at, data) values ($1, 2, $2, now(), '{}')`, [ids.g, OWNER]);
+    await db.query(`update wa_settings set kill_switch = true`);
+    await expect(approve(versionId, "automation")).rejects.toThrow(/kill switch/);
+    await db.query(`update wa_settings set kill_switch = false`);
+    await approve(versionId, "automation");
+    const blocked = await waDraft(["Unexplained price"]);
+    await expect(approve(blocked.versionId, OWNER)).rejects.toThrow(/unresolved blocks/);
+  });
+
+  it("send records need a live approval, never go to an opted-out customer, and an accepted send is final", async () => {
+    const { versionId } = await waDraft();
+    const a = (await approve(versionId, OWNER)).rows[0] as { id: string };
+    await db.query(`update wa_contacts set opted_out = true where id=$1`, [w.contactG]);
+    await expect(db.query(`insert into wa_send_records (approval_id, draft_version_id, idempotency_key, data) values ($1,$2,'k-opt','{}')`, [a.id, versionId])).rejects.toThrow(/opted out/);
+    await db.query(`update wa_contacts set opted_out = false where id=$1`, [w.contactG]);
+    const s = (await one<{ id: string }>(`insert into wa_send_records (approval_id, draft_version_id, idempotency_key, data) values ($1,$2,'k-ok','{}') returning id`, [a.id, versionId])).id;
+    await expect(db.query(`update wa_send_records set status='accepted', wamid='wamid.1' where id=$1`, [s])).rejects.toThrow(/live WhatsApp sending is not authorised/);
+    await expect(db.query(`update wa_settings set sending_mode='live'`)).rejects.toThrow(/wa_live_requires_authorisation/);
+    await db.query(`update wa_settings set sending_mode='live', live_authorised_by=$1, live_authorised_at=now()`, [OWNER]);
+    await db.query(`update wa_send_records set status='accepted', wamid='wamid.1' where id=$1`, [s]);
+    await expect(db.query(`update wa_send_records set status='failed' where id=$1`, [s])).rejects.toThrow(/accepted send cannot be changed/);
+    await expect(db.query(`delete from wa_send_records where id=$1`, [s])).rejects.toThrow(/cannot be deleted/);
+    await db.query(`update wa_settings set sending_mode='sandbox'`);
+  });
+
+  it("isolates businesses with row-level security and keeps tokens and writes away from clients", async () => {
+    const seen = await as(G_APPROVER, () => db.query<{ data: { text?: string } }>(`select data from wa_messages`));
+    expect(seen.rows.some((r) => r.data.text === "brighton secret")).toBe(false);
+    const seenB = await as(B_VIEWER, () => db.query(`select id from wa_conversations`));
+    expect(seenB.rows).toHaveLength(1);
+    await expect(as(OWNER, () => db.query(`select * from wa_number_secrets`))).rejects.toThrow(/permission denied/);
+    await expect(as(OWNER, () => db.query(`update wa_settings set kill_switch = false`))).rejects.toThrow(/permission denied/);
+    await expect(as(null, () => db.query(`select 1`))).resolves.toBeTruthy();
+  });
+
+  it("audits automation and number changes", async () => {
+    const n = await one<{ n: number }>(`select count(*)::int as n from audit_log where entity in ('wa_automation_settings','wa_numbers','wa_settings')`);
+    expect(n.n).toBeGreaterThan(0);
   });
 });
