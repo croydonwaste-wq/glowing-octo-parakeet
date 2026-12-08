@@ -100,7 +100,7 @@ Checked on 8 December 2026 through public DNS:
 - DNS is hosted by A2 Hosting (`ns1`–`ns4.a2hosting.com`).
 - Mail goes to `mail.croydonwaste.co.uk` (85.187.142.72).
 - A DKIM key (`default._domainkey`) and a DMARC record (`p=none`) exist.
-- There is **no SPF record on `croydonwaste.co.uk` itself**. Mail sent through A2's SMTP server is more likely to be marked as spam without one.
+- There was **no SPF record on `croydonwaste.co.uk` itself**. The owner added one on 8 December 2026 through cPanel's suggested record, and public DNS confirms it: `v=spf1 +mx +a +ip4:85.187.142.72 +include:spf.a2hosting.com ~all`. It is the only SPF record on the domain and needs 4 of the 10 allowed DNS lookups.
 - The `send.croydonwaste.co.uk` subdomain has its own SPF record for another sending service. It is separate and should be left as it is.
 
 To add the SPF record, preferably in cPanel → **Email → Email Deliverability**: find `croydonwaste.co.uk`, choose **Manage**, then **Install the suggested record** for SPF. cPanel works out the correct servers.
