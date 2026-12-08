@@ -30,6 +30,26 @@ These 19 businesses are loaded from the brief. **All are inactive.** Nothing is 
 
 Domains are stored as **identity markers**, so one business's details can never appear in another's email. Please correct any domain that is wrong, and add phone numbers and other names that belong to each business.
 
+## Croydon Waste (details supplied 8 December 2026)
+
+Loaded from the owner's details (`src/core/owner-supplied.ts`, and migration `20261208000001_croydon_waste_profile.sql`). **Still inactive.**
+
+| Field | Value |
+|---|---|
+| Registered name / company number | London Rubbish Clearances LTD / 16430434 |
+| VAT | Registered, 20%, VAT number 531 5366 05 (format checksum valid) |
+| Phone | 020 8798 2063 |
+| Website | www.croydonwaste.co.uk |
+| Area | Postcode areas SW, KT, TW, CR, SE, TN, E, W, N, NW |
+| Not offered | Asbestos, hazardous waste, sharps |
+| Payment terms | Payment is due on receipt of invoice |
+| Writing style | Friendly, professional and concise |
+| Signature (proposed) | Kind regards / Croydon Waste / 020 8798 2063 / www.croydonwaste.co.uk |
+
+**Proposed, not approved:** the van-load prices and the £30 kerbside Christmas tree price from the website. These are not used until approved in the dashboard; their VAT treatment is unconfirmed.
+
+**Still needed:** services offered; waste carrier registration; opening hours wording; booking and cancellation wording; which phone/WhatsApp numbers to show (the website uses 0203 488 4529 and 07760 212996); insurance wording; registered office address.
+
 ## Profile fields
 
 Fill in only what is true and verified. **A blank field is never invented**: the AI simply won't mention it.

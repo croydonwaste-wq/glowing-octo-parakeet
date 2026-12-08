@@ -1,5 +1,6 @@
 import { emptyState, type MemoryState } from "../server/memory-repository.ts";
 import { seedBusinesses } from "../core/businesses.ts";
+import { applyOwnerSupplied, croydonWasteProposedRules } from "../core/owner-supplied.ts";
 import type { Business, EmailAccount, Id } from "../core/types.ts";
 import type { PricingRule } from "../core/quotation.ts";
 import type { ParsedMessage } from "../providers/types.ts";
@@ -68,9 +69,9 @@ export function demoState(): MemoryState {
   s.businesses = [
     demoBusiness("demo-waste", "Sample Waste Clearance", "waste_collection", "01234 000001", ["Household clearance", "Garden waste", "Furniture removal"]),
     demoBusiness("demo-plumbing", "Sample Plumbing & Heating", "plumbing_heating", "01234 000002", ["Boiler repair", "Leaks", "Radiators"]),
-    ...seedBusinesses(),
+    ...applyOwnerSupplied(seedBusinesses()),
   ];
-  s.pricingRules = demoRules();
+  s.pricingRules = [...demoRules(), ...croydonWasteProposedRules("croydon-waste")];
   s.knowledge = [
     { id: crypto.randomUUID(), businessId: "demo-waste", kind: "policy", title: "Access", body: "We need parking within 20 metres of the property. Let us know about stairs or lifts.", version: 1, approved: true, updatedAt: now(), updatedBy: "demo-owner" },
     { id: crypto.randomUUID(), businessId: "demo-plumbing", kind: "policy", title: "Gas", body: "We never advise on gas leaks by email. Always direct customers to the National Gas Emergency line.", version: 1, approved: true, updatedAt: now(), updatedBy: "demo-owner" },

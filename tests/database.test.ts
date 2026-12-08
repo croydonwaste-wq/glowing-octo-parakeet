@@ -72,6 +72,15 @@ async function makeDraft(hash = HASH, blocks: string[] = []) {
 }
 
 describe("database guarantees (real migrations on embedded Postgres)", () => {
+  it("loads Croydon Waste's owner-supplied details, still inactive, with website prices unapproved", async () => {
+    const b = await one<{ id: string; active: boolean; profile: { vatStatus: string; companyNumber: string } }>(`select id, active, profile from businesses where slug = 'croydon-waste'`);
+    expect(b.active).toBe(false);
+    expect(b.profile).toMatchObject({ vatStatus: "registered", companyNumber: "16430434" });
+    const rules = (await db.query<{ approved: boolean }>(`select approved from pricing_rules where business_id = $1`, [b.id])).rows;
+    expect(rules).toHaveLength(2);
+    expect(rules.every((r) => !r.approved)).toBe(true);
+  });
+
   it("state transition table matches the TypeScript state machine exactly", async () => {
     const rows = (await db.query<{ from_state: string; to_state: string }>(`select from_state::text, to_state::text from email_state_transitions`)).rows;
     const sql = rows.map((r) => `${r.from_state}->${r.to_state}`).sort();

@@ -12,6 +12,8 @@ export function crossBusinessLeaks(text: string, self: Business, all: Business[]
     for (const m of markersOf(other)) {
       const lower = m.toLowerCase();
       if (ownMarkers.has(lower)) continue; // shared marker (e.g. same group phone) is not a leak
+      // A name inside this business's own details (e.g. its registered company name contains another trading name) is not a leak.
+      if ([...ownMarkers].some((own) => own.includes(lower))) continue;
       const isNumeric = /^[\d\s+()-]+$/.test(m);
       if (isNumeric) {
         const d = m.replace(/\D/g, "").replace(/^44/, "0");

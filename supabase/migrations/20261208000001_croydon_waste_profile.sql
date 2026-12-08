@@ -1,0 +1,12 @@
+-- Croydon Waste: details supplied by the owner on 8 Dec 2026. The business stays INACTIVE until the
+-- owner reviews it and presses Activate. Generated from src/core/owner-supplied.ts (a test keeps them identical).
+
+update public.businesses set profile = '{"tradingName":"Croydon Waste","registeredName":"London Rubbish Clearances LTD","companyNumber":"16430434","vatStatus":"registered","vatNumber":"531 5366 05","vatRateBp":2000,"phone":"020 8798 2063","website":"www.croydonwaste.co.uk","serviceArea":"Postcode areas SW, KT, TW, CR, SE, TN, E, W, N and NW","servicesOffered":[],"servicesNotOffered":["Asbestos","Hazardous waste","Sharps"],"paymentTerms":"Payment is due on receipt of invoice.","accreditations":[],"licences":[],"writingStyle":"Friendly, professional and concise.","signature":"Kind regards,\nCroydon Waste\n020 8798 2063\nwww.croydonwaste.co.uk"}'::jsonb where slug = 'croydon-waste';
+
+-- Prices from www.croydonwaste.co.uk, loaded as UNAPPROVED proposals: never used until the owner approves each one.
+insert into public.pricing_rules (id, business_id, service_key, label, kind, vat_treatment, amount_pence, bands, minimum_charge_pence, internal_note, active, approved)
+select '6b0c3a52-6a5f-4c55-9f3e-0c9a1d2e7b01', id, 'rubbish_removal', 'Rubbish removal by van load', 'load_band', 'inclusive', null, '[{"code":"min","label":"Single item","pricePence":5000},{"code":"quarter","label":"Quarter van","pricePence":15000},{"code":"half","label":"Half van","pricePence":22000},{"code":"three_quarter","label":"Three-quarter van","pricePence":29000},{"code":"full","label":"Full van","pricePence":40000}]'::jsonb, 5000, 'From the website (shown there as ''From £50/£150/£220/£290'', ''Up to £400'' for a full van). VAT treatment NOT confirmed — check before approving.', true, false
+from public.businesses where slug = 'croydon-waste' on conflict (id) do nothing;
+insert into public.pricing_rules (id, business_id, service_key, label, kind, vat_treatment, amount_pence, bands, minimum_charge_pence, internal_note, active, approved)
+select '6b0c3a52-6a5f-4c55-9f3e-0c9a1d2e7b02', id, 'christmas_tree_collection', 'Christmas tree collection (kerbside, ready for collection)', 'starting_from', 'inclusive', 3000, null, null, 'From the website: from £30 at the kerbside. Collection from inside is priced by access. VAT treatment NOT confirmed — check before approving.', true, false
+from public.businesses where slug = 'croydon-waste' on conflict (id) do nothing;

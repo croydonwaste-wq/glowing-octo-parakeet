@@ -249,3 +249,45 @@ describe("business register", () => {
     expect(bs.every((b) => !b.active && b.profile.vatStatus === "unknown" && !b.profile.companyNumber && b.profile.licences.length === 0)).toBe(true);
   });
 });
+
+describe("owner-supplied details (Croydon Waste)", async () => {
+  const { CROYDON_WASTE_PROFILE, croydonWasteProposedRules, applyOwnerSupplied } = await import("../src/core/owner-supplied.ts");
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const sql = readFileSync(join(import.meta.dirname, "..", "supabase", "migrations", "20261208000001_croydon_waste_profile.sql"), "utf8");
+
+  it("migration carries exactly the profile and proposed rules in src/core/owner-supplied.ts", () => {
+    const json = sql.match(/set profile = '(.*)'::jsonb where slug = 'croydon-waste'/)![1].replace(/''/g, "'");
+    expect(JSON.parse(json)).toEqual(CROYDON_WASTE_PROFILE);
+    for (const r of croydonWasteProposedRules("x")) expect(sql).toContain(r.id);
+    expect(sql).not.toMatch(/\bactive\s*=\s*true\b/);
+  });
+
+  it("invents nothing the owner did not supply, and proposes website prices unapproved", () => {
+    expect(CROYDON_WASTE_PROFILE.licences).toEqual([]);
+    expect(CROYDON_WASTE_PROFILE.insurance).toBeUndefined();
+    expect(CROYDON_WASTE_PROFILE.operatingHours).toBeUndefined();
+    expect(croydonWasteProposedRules("x").every((r) => !r.approved)).toBe(true);
+  });
+
+  it("prices nothing until the owner approves the proposed rules, then quotes the website figures with 20% VAT", () => {
+    const croydon = applyOwnerSupplied(seedBusinesses()).find((b) => b.slug === "croydon-waste")!;
+    expect(croydon.active).toBe(false);
+    const proposed = croydonWasteProposedRules(croydon.id);
+    const req = { serviceKey: "rubbish_removal", loadBand: "half" };
+    expect(calculateQuote(croydon, proposed, req).totalPence).toBeNull();
+    const q = calculateQuote(croydon, proposed.map((r) => ({ ...r, approved: true })), req);
+    expect(q.totalPence).toBe(22000);
+    expect(q.vatPence).toBe(3667);
+  });
+
+  it("allows the registered company name in Croydon Waste emails even though it matches another trading name", () => {
+    const all = applyOwnerSupplied(seedBusinesses());
+    const croydon = all.find((b) => b.slug === "croydon-waste")!;
+    expect(crossBusinessLeaks("London Rubbish Clearances LTD, company number 16430434", croydon, all)).toEqual([]);
+    expect(crossBusinessLeaks("See londonrubbishclearances.co.uk", croydon, all)).toHaveLength(1);
+    // …and another business still may not quote Croydon Waste's details.
+    const guildford = all.find((b) => b.slug === "guildford-rubbish-removal")!;
+    expect(crossBusinessLeaks("Call 020 8798 2063 or visit croydonwaste.co.uk", guildford, all).length).toBeGreaterThan(0);
+  });
+});

@@ -19,7 +19,7 @@ A working multi-business email triage, drafting and **mandatory human-approval**
 
 ## Completed and tested
 
-93 automated tests pass. See [testing-report.md](testing-report.md) for the list and the mapping to the brief's requirements. A browser test of the built dashboard also passed on mobile and desktop.
+98 automated tests pass. See [testing-report.md](testing-report.md) for the list and the mapping to the brief's requirements. A browser test of the built dashboard also passed on mobile and desktop.
 
 | Area | Status |
 |---|---|
