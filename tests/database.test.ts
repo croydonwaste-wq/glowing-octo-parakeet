@@ -17,9 +17,8 @@ create role authenticated nologin;
 create role service_role nologin bypassrls;
 grant usage on schema public, auth to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+-- Like newer Supabase projects: no automatic table or sequence privileges for the API roles, so the
+-- migrations must grant everything they need explicitly.
 `;
 
 const OWNER = "00000000-0000-0000-0000-00000000000a";
@@ -96,6 +95,17 @@ describe("database guarantees (real migrations on embedded Postgres)", () => {
     await as(OWNER, () => db.query(`update email_accounts set authorised = false where id = $1`, [acc])); // other owner edits still allowed
     await as(null, () => db.query(`update email_accounts set server = jsonb_set(server, '{imapHost}', '"mail2.guildford.example"') where id = $1`, [acc])); // the API (service role) may
     expect((await one<{ h: string }>(`select server->>'imapHost' as h from email_accounts where id = $1`, [acc])).h).toBe("mail2.guildford.example");
+  });
+
+  it("grants table access explicitly: full for the service role, none for anonymous users, no TRUNCATE for clients", async () => {
+    const priv = async (role: string, table: string, p: string) => (await one<{ ok: boolean }>(`select has_table_privilege($1, $2, $3) as ok`, [role, table, p])).ok;
+    expect(await priv("service_role", "public.email_accounts", "SELECT")).toBe(true);
+    expect(await priv("service_role", "public.send_records", "INSERT")).toBe(true);
+    expect(await priv("anon", "public.businesses", "SELECT")).toBe(false);
+    expect(await priv("authenticated", "public.audit_log", "TRUNCATE")).toBe(false);
+    expect(await priv("authenticated", "public.audit_log", "INSERT")).toBe(false);
+    expect(await priv("authenticated", "public.email_account_secrets", "SELECT")).toBe(false);
+    expect(await priv("authenticated", "public.pricing_rules", "UPDATE")).toBe(true); // still limited to owners by RLS
   });
 
   it("state transition table matches the TypeScript state machine exactly", async () => {
@@ -183,8 +193,7 @@ describe("database guarantees (real migrations on embedded Postgres)", () => {
     await expect(as(OWNER, () => db.query(`insert into approvals (draft_version_id,content_hash,approved_by,expires_at,thread_fingerprint) values ($1,$2,$3,now()+interval '1 hour','fp')`, [ids.version, HASH, OWNER]))).rejects.toThrow(/permission denied/);
     await expect(as(OWNER, () => db.query(`update email_messages set state='closed'`))).rejects.toThrow(/permission denied/);
     await expect(as(OWNER, () => db.query(`insert into send_records (approval_id,draft_version_id,idempotency_key,rfc_message_id) values ($1,$2,'z','<z>')`, [ids.approval, ids.version]))).rejects.toThrow(/permission denied/);
-    const secrets = await as(OWNER, async () => (await db.query(`select * from email_account_secrets`)).rows.length);
-    expect(secrets).toBe(0);
+    await expect(as(OWNER, () => db.query(`select * from email_account_secrets`))).rejects.toThrow(/permission denied/);
   });
 
   it("versions pricing changes and lets only owners edit them", async () => {

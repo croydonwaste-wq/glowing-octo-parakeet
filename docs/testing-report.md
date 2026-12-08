@@ -1,13 +1,13 @@
 # Testing report
 
-Run date: 7 December 2026. Command: `npm test` (Vitest 5). **Result: 119 of 119 tests passed** across 6 files (updated 8 December 2026 after loading Croydon Waste's details and adding IMAP/SMTP support).
+Run date: 7 December 2026. Command: `npm test` (Vitest 5). **Result: 120 of 120 tests passed** across 6 files (updated 8 December 2026 after loading Croydon Waste's details and adding IMAP/SMTP support).
 
 | File | Tests | What it covers |
 |---|---|---|
 | `tests/core.test.ts` | 32 | Croydon Waste owner-supplied details, State machine, approval hashing, quotation engine, safety rules, loop guard, prompt-injection handling and redaction, draft validators, review categories, learning, follow-up timing, business register |
 | `tests/workflow.test.ts` | 29 | End-to-end pipeline in sandbox, emergencies and high-risk mail, approval integrity, live-send idempotency and timeout reconciliation (fake provider), owner tools, follow-ups, audit trail, digest notifications |
 | `tests/providers.test.ts` | 13 | MIME building and header-injection defence; Gmail and Microsoft Graph request and response handling with a mocked network |
-| `tests/database.test.ts` | 16 | The **real SQL migrations** (all except Vault) run on embedded Postgres (PGlite): triggers, RLS isolation, immutability, live-sending authorisation, Croydon Waste's IMAP inbox row, IMAP server-setting guards |
+| `tests/database.test.ts` | 17 | The **real SQL migrations** (all except Vault) run on embedded Postgres (PGlite): triggers, RLS isolation, immutability, live-sending authorisation, Croydon Waste's IMAP inbox row, IMAP server-setting guards, explicit privileges under Supabase's strict defaults |
 | `tests/http.test.ts` | 11 | Webhook authentication (Gmail push token, Graph clientState), scheduler, owner API permissions and refusals, OAuth state signing and scope separation |
 | `tests/imap.test.ts` | 18 | MIME parsing (encoded words, quoted-printable, charsets, attachments); IMAP reading against a fake server (start from "now", read-only commands only, UIDVALIDITY reset, oversize mail, wrong password); SMTP on port 465 (Bcc kept out of headers, dot-stuffing, Sent copy, failure classification); send engine never auto-resending an unconfirmed SMTP send, owner-only override; connect and send-permission API actions |
 

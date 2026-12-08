@@ -4,17 +4,22 @@
 # because Google Pub/Sub, Microsoft Graph, pg_cron and browsers returning from consent screens
 # cannot present a Supabase user JWT.
 [functions.gmail-push]
+import_map = "./functions/deno.json"
 verify_jwt = false
 
 [functions.graph-notify]
+import_map = "./functions/deno.json"
 verify_jwt = false
 
 [functions.scheduler]
+import_map = "./functions/deno.json"
 verify_jwt = false
 
 [functions.oauth-callback]
+import_map = "./functions/deno.json"
 verify_jwt = false
 
 # The owner API requires a signed-in Supabase user.
 [functions.api]
+import_map = "./functions/deno.json"
 verify_jwt = true

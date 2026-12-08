@@ -17,6 +17,12 @@ This guide takes the system from this repository to a working deployment **in sa
 | Telegram bot + chat id (optional) | Instant alerts | @BotFather in Telegram |
 | A domain you control for Message-IDs | Threading and send reconciliation | You (for example a subdomain of one of your sites) |
 
+> **Deployed 8 December 2026** to Supabase project `kllgschedhqfmjtgjwcw` (eu-west-1) through the Management API: all migrations (including Vault), the 5 Edge Functions, the generated secrets, the 5-minute scheduler, and Auth settings (sign-ups off, 12-character passwords, two-factor available). The steps below are kept for reference and for a fresh project.
+>
+> Two things learned during that deployment:
+> - **Newer Supabase projects do not grant table access to the API roles by default.** Migration `20261208000003_explicit_grants.sql` grants exactly what is needed, and the test suite now runs with the same strict defaults.
+> - **Edge Functions need the shared import map**, set per function in `supabase/config.toml` (`import_map = "./functions/deno.json"`), or bundling fails on `@supabase/supabase-js`.
+
 ## 1. Database
 
 ```bash

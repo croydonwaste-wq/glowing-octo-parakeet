@@ -20,7 +20,7 @@ A working multi-business email triage, drafting and **mandatory human-approval**
 
 ## Completed and tested
 
-119 automated tests pass. See [testing-report.md](testing-report.md) for the list and the mapping to the brief's requirements. A browser test of the built dashboard also passed on mobile and desktop.
+120 automated tests pass. See [testing-report.md](testing-report.md) for the list and the mapping to the brief's requirements. A browser test of the built dashboard also passed on mobile and desktop.
 
 | Area | Status |
 |---|---|
@@ -115,9 +115,22 @@ Follow [deployment-guide.md](deployment-guide.md) in order. It covers the databa
 | Approve every individual reply, including follow-ups | Approval screen |
 | Accept learning suggestions | Analytics (suggestions only; nothing applies automatically) |
 
+## Deployment status (8 December 2026)
+
+| Item | Status |
+|---|---|
+| Supabase project `kllgschedhqfmjtgjwcw` (Ireland) | Database migrated; Vault store/read checked with a rolled-back test value |
+| Edge Functions `api`, `scheduler`, `gmail-push`, `graph-notify`, `oauth-callback` | Deployed, active |
+| Scheduler (every 5 minutes) | Running; a manual call returned 200. A call with a wrong secret is refused (403) |
+| Secrets | Anthropic key (added by the owner) and generated internal secrets set; values never displayed |
+| Auth | Public sign-ups off, 12-character minimum password, two-factor available |
+| Dashboard | Built for this project; **not yet hosted** |
+| Owner user | **Not yet created** |
+| Croydon Waste | Inactive, prices unapproved, inbox disconnected, sending mode **sandbox** |
+
 ## Current blockers
 
-1. No Supabase project, Anthropic key, or Google/Microsoft app credentials have been provided, so nothing is deployed or connected.
+1. Supabase is deployed (see above). Google/Microsoft app credentials are not provided; they are only needed for Gmail or Microsoft inboxes, not for Croydon Waste's A2 mailbox.
 2. Business details, VAT status, licences and prices are not entered, so every business is inactive and unpriced, by design.
 3. For personal @gmail.com inboxes, Google's restricted-scope verification may be needed before production use.
 
