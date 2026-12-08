@@ -55,6 +55,7 @@ In the approval screen, **Regenerate / add details → Your price for this job**
 - The draft validator blocks approval if the reply contains any amount of money that is not in the calculated quote, or is not your typed price.
 - Rules from one business can never price another business's email (`CrossBusinessPricingError`).
 - A minimum charge is applied when the total would fall below it.
+- Fixed amounts you write into the business's own payment, booking or cancellation policy (for example a £49 late-cancellation fee) may be stated exactly as written.
 
 ## Example (demo data only)
 

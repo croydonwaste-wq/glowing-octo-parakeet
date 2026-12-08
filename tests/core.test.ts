@@ -5,7 +5,7 @@ import { calculateQuote, CrossBusinessPricingError, formatGBP, type PricingRule 
 import { assessSafety, forbiddenContent } from "../src/core/safety.ts";
 import { loopGuard } from "../src/core/loop-guard.ts";
 import { detectInjection, redactSensitive, stripQuotedReply, wrapUntrusted } from "../src/core/untrusted.ts";
-import { checkDraft, crossBusinessLeaks, moneyMentions } from "../src/core/validators.ts";
+import { checkDraft, crossBusinessLeaks, moneyMentions, profileAmounts } from "../src/core/validators.ts";
 import { assessReview } from "../src/core/review.ts";
 import { analyseEdit } from "../src/core/feedback.ts";
 import { dueFollowUp, addWorkingDays, DEFAULT_FOLLOW_UP_RULES, stopReason, type OpenLoop } from "../src/core/followups.ts";
@@ -264,8 +264,7 @@ describe("owner-supplied details (Croydon Waste)", async () => {
   });
 
   it("invents nothing the owner did not supply, and proposes website prices unapproved", () => {
-    expect(CROYDON_WASTE_PROFILE.licences).toEqual([]); // registration number not supplied
-    expect(CROYDON_WASTE_PROFILE.cancellationPolicy).not.toMatch(/£/); // fee amount not supplied
+    expect(CROYDON_WASTE_PROFILE.licences.join()).toContain("CBDU677230");
     expect(CROYDON_WASTE_PROFILE.signature).toContain("Registered office: 566 Streatham High Road");
     expect(croydonWasteProposedRules("x").every((r) => !r.approved)).toBe(true);
   });
@@ -280,6 +279,15 @@ describe("owner-supplied details (Croydon Waste)", async () => {
     expect(q.netPence).toBe(22000);
     expect(q.vatPence).toBe(4400);
     expect(q.totalPence).toBe(26400);
+  });
+
+  it("lets a draft state the owner's £49 cancellation fee, but still blocks other unexplained amounts", () => {
+    const all = applyOwnerSupplied(seedBusinesses());
+    const croydon = all.find((b) => b.slug === "croydon-waste")!;
+    const base = { business: croydon, allBusinesses: all, availabilityVerified: false, signature: "", authoredByAi: true };
+    const allowed = new Set(profileAmounts(croydon));
+    expect(checkDraft({ ...base, body: "Cancellations within 24 hours incur a £49 fee.", allowedAmounts: allowed }).blocks).toEqual([]);
+    expect(checkDraft({ ...base, body: "That will be £99.", allowedAmounts: allowed }).blocks).toHaveLength(1);
   });
 
   it("allows the registered company name in Croydon Waste emails even though it matches another trading name", () => {

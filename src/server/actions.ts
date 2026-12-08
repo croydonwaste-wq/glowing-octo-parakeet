@@ -1,6 +1,6 @@
 import type { Approval, DraftVersion, FinalEmail, Id, Pence } from "../core/types.ts";
 import { hashFinalEmail, materialChanges, threadFingerprint } from "../core/approval.ts";
-import { checkDraft, moneyMentions } from "../core/validators.ts";
+import { checkDraft, moneyMentions, profileAmounts } from "../core/validators.ts";
 import { allowedAmounts } from "../core/quotation.ts";
 import { analyseEdit } from "../core/feedback.ts";
 import { dueFollowUp, DEFAULT_FOLLOW_UP_RULES, type FollowUpRule } from "../core/followups.ts";
@@ -44,7 +44,7 @@ export class OwnerActions {
       body: final.bodyText,
       business,
       allBusinesses: await this.repo.listBusinesses(),
-      allowedAmounts: allowedAmounts(quote, final.quotationTotalPence != null ? [final.quotationTotalPence] : []),
+      allowedAmounts: allowedAmounts(quote, [...(final.quotationTotalPence != null ? [final.quotationTotalPence] : []), ...profileAmounts(business)]),
       availabilityVerified: true, // owner-written availability is owner-verified
       signature: business.profile.signature,
       authoredByAi: false,

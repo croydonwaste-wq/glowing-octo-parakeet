@@ -46,8 +46,8 @@ Loaded from `src/core/owner-supplied.ts` and migration `20261208000001_croydon_w
 | Services | Rubbish removal, house clearance, garden waste, office clearance, builders' waste, Christmas tree collection, and other non-hazardous clearance within that scope |
 | Not offered | Asbestos, hazardous waste, sharps |
 | Payment | Due on receipt of invoice |
-| Cancellation | 24 hours' notice; later cancellations incur a fee (amount not stated) |
-| Waste carrier | Under London Rubbish Clearances LTD's registration (number not yet supplied, so never stated) |
+| Cancellation | 24 hours' notice; later cancellations incur a £49 fee |
+| Waste carrier | Environment Agency upper-tier carrier, broker and dealer CBDU677230 (checked on the public register 8 Dec 2026: company 16430434, expires 4 Nov 2029) |
 | Insurance | Public liability cover held; mentioned only if the customer asks |
 | Signature | Phone, WhatsApp and website, plus the company disclosure line (trading name, registration, registered office, VAT number) |
 

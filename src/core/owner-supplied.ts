@@ -7,7 +7,7 @@ import type { PricingRule } from "./quotation.ts";
  * supabase/migrations/20261208000001_croydon_waste_profile.sql (a test keeps them identical).
  *
  * Croydon Waste — supplied and confirmed by the owner on 8 Dec 2026.
- * Not yet supplied: the waste carrier registration number, and the amount of the late-cancellation fee.
+ * Waste carrier CBDU677230 checked against the Environment Agency register (8 Dec 2026). Late cancellation fee £49.
  */
 export const CROYDON_WASTE_PROFILE: BusinessProfile = {
   tradingName: "Croydon Waste",
@@ -33,14 +33,13 @@ export const CROYDON_WASTE_PROFILE: BusinessProfile = {
   ],
   servicesNotOffered: ["Asbestos", "Hazardous waste", "Sharps"],
   paymentTerms: "Payment is due on receipt of invoice.",
-  cancellationPolicy: "Customers must give at least 24 hours' notice to cancel a booking. Cancellations with less than 24 hours' notice incur a cancellation fee.",
+  cancellationPolicy: "Customers must give at least 24 hours' notice to cancel a booking. Cancellations with less than 24 hours' notice incur a cancellation fee of £49.",
   accreditations: [],
-  // Waste is carried under London Rubbish Clearances LTD's registration (the company that trades as
-  // Croydon Waste). The registration number has not been supplied, so none is stated.
-  licences: [],
+  // Verified on the Environment Agency public register on 8 Dec 2026: company number 16430434,
+  // "Carrier, Broker, Dealer - Upper Tier", registered 04/11/2026, expires 04/11/2029.
+  licences: ["Environment Agency registered upper-tier waste carrier, broker and dealer, registration number CBDU677230"],
   insurance: "Public liability cover is held. Only mention it if the customer asks about insurance.",
-  customerServicePolicy: "Waste is carried under the waste carrier registration held by London Rubbish Clearances LTD, the company that trades as Croydon Waste. If a customer asks for the registration number, say the team will send it.",
-  writingStyle: "Friendly, professional and concise.",
+    writingStyle: "Friendly, professional and concise.",
   signature: "Kind regards,\nCroydon Waste\n0203 488 4529 | WhatsApp 07760 212996\nwww.croydonwaste.co.uk\n\nCroydon Waste is a trading name of London Rubbish Clearances LTD. Registered in England and Wales, company number 16430434. Registered office: 566 Streatham High Road, London SW16 3QQ. VAT number 531 5366 05.",
 };
 

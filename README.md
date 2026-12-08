@@ -16,7 +16,7 @@ It is sandbox by default. Live sending needs explicit owner authorisation.
 ```bash
 npm ci
 npm run dev        # open the printed URL: a sandbox demo with sample businesses and emails
-npm test           # 98 tests: engine, workflow, providers, real SQL migrations on embedded Postgres, HTTP handlers
+npm test           # 99 tests: engine, workflow, providers, real SQL migrations on embedded Postgres, HTTP handlers
 npm run build      # typecheck + production PWA build
 ```
 

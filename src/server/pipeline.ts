@@ -8,7 +8,7 @@ import { assessSafety, maxPriority } from "../core/safety.ts";
 import { detectInjection, redactSensitive, stripQuotedReply } from "../core/untrusted.ts";
 import { VERTICAL_FIELDS, missingFields } from "../core/verticals.ts";
 import { calculateQuote, allowedAmounts, formatGBP, type Quote, type PricingRule } from "../core/quotation.ts";
-import { checkDraft } from "../core/validators.ts";
+import { checkDraft, profileAmounts } from "../core/validators.ts";
 import { assessReview } from "../core/review.ts";
 import { hashFinalEmail } from "../core/approval.ts";
 import { buildNotification, notify, type NotificationChannel } from "./notifier.ts";
@@ -307,7 +307,7 @@ export class Pipeline {
       body,
       business,
       allBusinesses,
-      allowedAmounts: allowedAmounts(cfQuote?.totalText ? quote : null, agreed),
+      allowedAmounts: allowedAmounts(cfQuote?.totalText ? quote : null, [...agreed, ...profileAmounts(business)]),
       availabilityVerified: !!opts.ownerAvailability,
       signature,
       authoredByAi: true,

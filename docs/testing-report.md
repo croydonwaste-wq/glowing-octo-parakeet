@@ -1,10 +1,10 @@
 # Testing report
 
-Run date: 7 December 2026. Command: `npm test` (Vitest 5). **Result: 98 of 98 tests passed** across 5 files (updated 8 December 2026 after loading Croydon Waste's details).
+Run date: 7 December 2026. Command: `npm test` (Vitest 5). **Result: 99 of 99 tests passed** across 5 files (updated 8 December 2026 after loading Croydon Waste's details).
 
 | File | Tests | What it covers |
 |---|---|---|
-| `tests/core.test.ts` | 31 | Croydon Waste owner-supplied details, State machine, approval hashing, quotation engine, safety rules, loop guard, prompt-injection handling and redaction, draft validators, review categories, learning, follow-up timing, business register |
+| `tests/core.test.ts` | 32 | Croydon Waste owner-supplied details, State machine, approval hashing, quotation engine, safety rules, loop guard, prompt-injection handling and redaction, draft validators, review categories, learning, follow-up timing, business register |
 | `tests/workflow.test.ts` | 29 | End-to-end pipeline in sandbox, emergencies and high-risk mail, approval integrity, live-send idempotency and timeout reconciliation (fake provider), owner tools, follow-ups, audit trail, digest notifications |
 | `tests/providers.test.ts` | 13 | MIME building and header-injection defence; Gmail and Microsoft Graph request and response handling with a mocked network |
 | `tests/database.test.ts` | 14 | The **real SQL migrations** (1–3) run on embedded Postgres (PGlite): triggers, RLS isolation, immutability, live-sending authorisation |

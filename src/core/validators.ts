@@ -64,6 +64,12 @@ export interface DraftCheckInput {
  * owner edits the same findings are downgraded to warnings — except cross-business leaks, which
  * always block.
  */
+/** Amounts the owner wrote into the business's own policies (e.g. a cancellation fee) may be quoted as written. */
+export function profileAmounts(b: Business): Pence[] {
+  const p = b.profile;
+  return [p.paymentTerms, p.bookingPolicy, p.cancellationPolicy, p.customerServicePolicy].filter(Boolean).flatMap((t) => moneyMentions(t!));
+}
+
 export function checkDraft(input: DraftCheckInput): { blocks: string[]; warnings: string[] } {
   const blocks: string[] = [];
   const warnings: string[] = [];
